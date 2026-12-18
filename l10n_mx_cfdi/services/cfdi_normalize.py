@@ -85,7 +85,7 @@ def tfd_original_string(xml: bytes) -> str:
             return ""
         return _resolve_cadena_original(CFDI.from_string(etree.tostring(node)))
     except Exception:
-        _logger.warning("Unable to build the SAT stamp original string", exc_info=True)
+        _logger.debug("Unable to build the SAT stamp original string", exc_info=True)
         return ""
 
 
