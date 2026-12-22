@@ -261,6 +261,25 @@ class TestAccountMove(CFDIAccountTestCommon):
             refund.create_refund_cfdi()
         mock_publish.assert_not_called()
 
+    def test_post_refund_without_cfdi_with_line_without_product(self):
+        """A credit note that requires no CFDI is not checked for products.
+
+        Odoo 20 closes a point of sale refund without invoice with a customer
+        credit note that has a line without product and no CFDI of its own.
+        """
+        self.company.l10n_mx_cfdi_auto = True
+        refund = self._create_cfdi_invoice(
+            move_type="out_refund",
+            cfdi_required=False,
+            invoice_line_ids=[
+                (0, 0, {"name": "Closing", "quantity": 1, "price_unit": 50.0})
+            ],
+        )
+        with self._mock_cfdi_publish() as mock_publish:
+            refund.action_post()
+        self.assertEqual(refund.state, "posted")
+        mock_publish.assert_not_called()
+
     def test_default_get_sets_single_issuer(self):
         defaults = (
             self.env["account.move"]
