@@ -2,6 +2,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from odoo import fields
+from odoo.exceptions import UserError
 
 from .common import ACTIVE_CFDI_RESPONSE, CFDIAccountTestCommon
 
@@ -201,6 +202,106 @@ class TestAccountPartialReconcile(CFDIAccountTestCommon):
             payment.move_id.line_ids.remove_move_reconcile()
         mocked.assert_not_called()
         self.assertEqual(document.state, "published")
+
+
+class TestOverpaymentCFDI(CFDIAccountTestCommon):
+    """A payment larger than its PPD invoice: its surplus is an advance."""
+
+    def _stamped(self, uuid, method):
+        invoice = self._post_cfdi_invoice(
+            self._create_cfdi_invoice(
+                payment_method_id=self.env.ref(
+                    f"l10n_mx_catalogs.c_metodo_pago_{method}"
+                ).id
+            )
+        )
+        document = self._create_document(
+            type="I",
+            state="published",
+            uuid=uuid,
+            related_invoice_id=invoice.id,
+            receiver_id=invoice.receiver_id.id,
+        )
+        invoice.related_cert_ids = [(4, document.id)]
+        return invoice
+
+    def _receivable(self, move):
+        return move.line_ids.filtered(
+            lambda line: line.account_id.account_type == "asset_receivable"
+        )
+
+    def _overpay(self, invoice, surplus):
+        """Pay ``invoice`` with ``surplus`` more, kept open on the payment."""
+        captured = []
+
+        def _create_cfdi(cfdi, issuer=None):
+            captured.append(cfdi)
+            return ACTIVE_CFDI_RESPONSE
+
+        with patch.object(type(self.service), "create_cfdi", side_effect=_create_cfdi):
+            payment = (
+                self.env["account.payment.register"]
+                .with_context(active_model="account.move", active_ids=invoice.ids)
+                .create(
+                    {
+                        "amount": invoice.amount_residual + surplus,
+                        "payment_form_id": self.env.ref(
+                            "l10n_mx_catalogs.c_forma_pago_03"
+                        ).id,
+                        "payment_difference_handling": "open",
+                    }
+                )
+                ._create_payments()
+            )
+        return payment, captured
+
+    def test_overpayment_complement_has_the_whole_amount(self):
+        invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000001", "PPD")
+        total = invoice.amount_residual
+        self.company.l10n_mx_cfdi_auto = True
+        payment, captured = self._overpay(invoice, 20.0)
+        self.assertFalse(payment.is_reconciled)
+        self.assertEqual(len(captured), 1)
+        pago = captured[0]["Complemento"]["Pago"][0]
+        docto = pago["DoctoRelacionado"][0]
+        self.assertEqual(Decimal(str(pago["Monto"])), Decimal(str(total + 20.0)))
+        self.assertEqual(Decimal(str(docto["ImpPagado"])), Decimal(str(total)))
+        self.assertEqual(Decimal(str(docto["ImpSaldoInsoluto"])), Decimal(0))
+        self.assertTrue(payment._l10n_mx_cfdi_published_payment_cfdi())
+
+    def test_surplus_cannot_pay_another_ppd_invoice(self):
+        invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000002", "PPD")
+        other = self._stamped("bbbbbbbb-0000-0000-0000-000000000003", "PPD")
+        self.company.l10n_mx_cfdi_auto = True
+        payment, __ = self._overpay(invoice, other.amount_residual)
+        with self._mock_cfdi_publish(), self.assertRaises(UserError):
+            (self._receivable(payment.move_id) + self._receivable(other)).reconcile()
+
+    def test_unreconciling_the_advance_keeps_the_complement(self):
+        invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000004", "PPD")
+        advance = self._stamped("bbbbbbbb-0000-0000-0000-000000000005", "PUE")
+        self.company.l10n_mx_cfdi_auto = True
+        payment, __ = self._overpay(invoice, advance.amount_residual)
+        complement = payment._l10n_mx_cfdi_published_payment_cfdi()
+        with patch.object(
+            type(self.service), "create_cfdi", return_value=ACTIVE_CFDI_RESPONSE
+        ) as stamped:
+            (self._receivable(payment.move_id) + self._receivable(advance)).reconcile()
+        stamped.assert_not_called()
+        self.assertTrue(payment.is_reconciled)
+        with patch.object(type(complement), "cancel", return_value=None) as mocked:
+            advance.line_ids.remove_move_reconcile()
+        mocked.assert_not_called()
+        self.assertEqual(payment._l10n_mx_cfdi_published_payment_cfdi(), complement)
+
+    def test_unreconciling_the_invoice_cancels_the_complement(self):
+        invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000006", "PPD")
+        self.company.l10n_mx_cfdi_auto = True
+        payment, __ = self._overpay(invoice, 20.0)
+        complement = payment._l10n_mx_cfdi_published_payment_cfdi()
+        with patch.object(type(complement), "cancel", return_value=None) as mocked:
+            invoice.line_ids.remove_move_reconcile()
+        mocked.assert_called_once()
 
 
 class TestReconcilePaymentCFDI(CFDIAccountTestCommon):

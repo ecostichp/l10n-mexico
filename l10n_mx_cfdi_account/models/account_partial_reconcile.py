@@ -26,20 +26,9 @@ class AccountPartialReconcile(models.Model):
             if not move.company_id.l10n_mx_cfdi_auto:
                 continue
             if move.move_type == "entry":
-                # create payment CFDI if required
                 for payment in move.payment_ids:
-                    payment_requires_cfdi = any(
-                        invoice.cfdi_required
-                        and invoice.payment_method_id.code == "PPD"
-                        for invoice in payment.reconciled_invoice_ids
-                    )
-
-                    if (
-                        payment.payment_type == "inbound"
-                        and payment.is_reconciled
-                        and payment_requires_cfdi
-                    ):
-                        payment.create_payment_cfdi()
+                    if payment.payment_type == "inbound":
+                        payment._l10n_mx_cfdi_stamp_on_reconcile()
 
             # A credit note is stamped when posted. Only one without an
             # origin (no relation set by hand nor a stamped invoice it
@@ -67,7 +56,13 @@ class AccountPartialReconcile(models.Model):
 
         move_line_ids = self.debit_move_id | self.credit_move_id
         reconcile_cfdis = self._l10n_mx_cfdi_payment_cfdi_documents()
+        paid_before = {
+            payment: payment.reconciled_invoice_ids
+            for payment in move_line_ids.move_id.payment_ids
+        }
         res = super().unlink()
+        # Read again below: paid_before cached them.
+        self.env["account.payment"].invalidate_model(["reconciled_invoice_ids"])
         for cfdi in reconcile_cfdis:
             cfdi.cancel("02")
 
@@ -78,10 +73,19 @@ class AccountPartialReconcile(models.Model):
                 continue
             if move.move_type == "entry":
                 for payment in move.payment_ids:
-                    related_cfdi = payment.related_cert_ids.filtered_domain(
-                        [("type", "=", "P"), ("state", "=", "published")]
-                    )
-                    if related_cfdi and not payment.is_reconciled:
+                    complement = payment._l10n_mx_cfdi_published_payment_cfdi()
+                    if not complement:
+                        continue
+                    # The complement stays while it is still true: removing
+                    # the advance invoice of an overpayment's surplus, stamped
+                    # after it, does not change what it says was paid.
+                    unpaid = paid_before.get(payment, self.env["account.move"])
+                    unpaid -= payment.reconciled_invoice_ids
+                    if not payment.reconciled_invoice_ids or unpaid.filtered(
+                        lambda invoice, complement=complement: (
+                            invoice.related_cert_ids & complement
+                        )
+                    ):
                         payment.cancel_payment_cfdi()
 
         return res

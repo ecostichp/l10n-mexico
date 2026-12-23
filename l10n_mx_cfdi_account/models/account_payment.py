@@ -6,7 +6,7 @@ from satcfdi.create.cfd import pago20
 from satcfdi.create.compute import make_pago_totales
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import json_float_round
 
 from odoo.addons.l10n_mx_cfdi.services import cfdi_builder
@@ -70,11 +70,70 @@ class AccountPayment(models.Model):
         if self.cfdi_document_id:
             raise ValidationError(self.env._("The payment already has a related CFDI."))
 
-        if not self.is_reconciled:
-            raise ValidationError(self.env._("The payment is not fully reconciled."))
+        self._l10n_mx_cfdi_check_pays_invoices()
 
         if self.payment_type == "inbound":
             self.create_payment_cfdi()
+
+    def _l10n_mx_cfdi_check_pays_invoices(self):
+        """A payment complement needs an invoice paid by the payment.
+
+        A surplus may remain: the surplus of an overpayment is an advance with
+        its own income CFDI. The complement reports the whole amount received
+        (Monto) and relates only what was applied to each invoice (ImpPagado).
+        """
+        if not self.reconciled_invoice_ids:
+            raise ValidationError(self.env._("The payment does not pay any invoice."))
+
+    def _l10n_mx_cfdi_published_payment_cfdi(self):
+        """Published payment complement of the payment.
+
+        Read from the documents, not from ``cfdi_document_id``: that stored
+        field is not recomputed when its document is cancelled.
+        """
+        self.ensure_one()
+        return self.related_cert_ids.filtered_domain(
+            [("type", "=", "P"), ("state", "=", "published")]
+        )
+
+    def _l10n_mx_cfdi_ppd_invoices(self):
+        """Invoices paid by the payment that need a payment complement."""
+        self.ensure_one()
+        return self.reconciled_invoice_ids.filtered(
+            lambda invoice: (
+                invoice.cfdi_required and invoice.payment_method_id.code == "PPD"
+            )
+        )
+
+    def _l10n_mx_cfdi_stamp_on_reconcile(self):
+        """Stamp the complement once the payment pays a PPD invoice.
+
+        An overpayment is stamped too, with its surplus left out: the surplus
+        is an advance with its own income CFDI, applied later with a credit
+        note. So a payment has a single complement, and its surplus cannot pay
+        another PPD invoice: that invoice would be left without a complement.
+        """
+        self.ensure_one()
+        ppd_invoices = self._l10n_mx_cfdi_ppd_invoices()
+        if not ppd_invoices:
+            return
+        complement = self._l10n_mx_cfdi_published_payment_cfdi()
+        if not complement:
+            self.create_payment_cfdi()
+            return
+        unstamped = ppd_invoices.filtered(
+            lambda invoice: not invoice.related_cert_ids & complement
+        )
+        if unstamped:
+            raise UserError(
+                self.env._(
+                    "The payment %(payment)s already has its payment complement, "
+                    "so its surplus cannot pay %(invoices)s. Invoice the surplus "
+                    "as an advance and apply it with a credit note.",
+                    payment=self.name,
+                    invoices=", ".join(unstamped.mapped("name")),
+                )
+            )
 
     def create_payment_cfdi(self):
         """Create payment-type ('P') CFDI matching invoice payments if needed."""
@@ -84,8 +143,7 @@ class AccountPayment(models.Model):
         if self.payment_type != "inbound":
             raise ValidationError(self.env._("You can only create customer payments."))
 
-        if not self.is_reconciled:
-            raise ValidationError(self.env._("The payment is not fully reconciled."))
+        self._l10n_mx_cfdi_check_pays_invoices()
 
         payment_complement = self.prepare_payment_cfdi()
 
@@ -355,7 +413,9 @@ class AccountPayment(models.Model):
         satcfdi overwrites Monto from ImpPagado/EquivalenciaDR. When the
         payment and all related documents share a currency, force Monto to the
         registered payment amount (2 dp) and scale the single ImpPagado if the
-        reconcile residual drifted by a cent.
+        reconcile residual drifted by a cent. A larger difference is the
+        surplus of an overpayment: it was not paid to the invoice, so ImpPagado
+        stays and Monto is the whole amount received.
         """
         self.ensure_one()
         pago_nodes = pagos.get("Pago") or []
@@ -376,7 +436,11 @@ class AccountPayment(models.Model):
         if paid_sum == payment_amount:
             pago["Monto"] = payment_amount
             return
-        if len(doctos) == 1 and paid_sum:
+        if (
+            len(doctos) == 1
+            and paid_sum
+            and abs(payment_amount - paid_sum) <= Decimal("0.01")
+        ):
             # Absorb 1-cent reconcile drift into ImpPagado / balances.
             docto = doctos[0]
             delta = payment_amount - Decimal(str(docto.get("ImpPagado") or 0))

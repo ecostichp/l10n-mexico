@@ -544,6 +544,35 @@ class TestAccountPayment(CFDIAccountTestCommon):
         self.assertEqual(docto["ImpSaldoInsoluto"], Decimal("0.00"))
         self.assertEqual(pagos["Pago"][0]["Monto"], Decimal("100.00"))
 
+    def test_cfdi_align_pago_monto_keeps_an_overpayment_surplus_out(self):
+        """The surplus of an overpayment is not paid to the invoice."""
+        payment = self.env["account.payment"].new(
+            {
+                "amount": 120.0,
+                "currency_id": self.company.currency_id.id,
+            }
+        )
+        pagos = {
+            "Pago": [
+                {
+                    "DoctoRelacionado": [
+                        {
+                            "MonedaDR": payment.currency_id.name,
+                            "ImpPagado": Decimal("100.00"),
+                            "ImpSaldoAnt": Decimal("100.00"),
+                            "ImpSaldoInsoluto": Decimal(0),
+                        }
+                    ]
+                }
+            ]
+        }
+        payment._cfdi_align_pago_monto(pagos)
+        docto = pagos["Pago"][0]["DoctoRelacionado"][0]
+        self.assertEqual(docto["ImpPagado"], Decimal("100.00"))
+        self.assertEqual(docto["ImpSaldoAnt"], Decimal("100.00"))
+        self.assertEqual(docto["ImpSaldoInsoluto"], Decimal(0))
+        self.assertEqual(pagos["Pago"][0]["Monto"], Decimal("120.00"))
+
     def test_prepare_payment_cfdi_uses_payment_form_not_move(self):
         """FormaDePagoP must come from payment.payment_form_id (register wizard)."""
         invoice = self._post_cfdi_invoice(
