@@ -70,8 +70,7 @@ class AccountPayment(models.Model):
         if self.cfdi_document_id:
             raise ValidationError(self.env._("The payment already has a related CFDI."))
 
-        self._l10n_mx_cfdi_check_pays_invoices()
-
+        # A vendor payment has no complement: nothing to do, nor to check.
         if self.payment_type == "inbound":
             self.create_payment_cfdi()
 
