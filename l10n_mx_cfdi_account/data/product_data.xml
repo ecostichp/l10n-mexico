@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo noupdate="1">
+    <!-- The advance of a customer, invoiced with its own CFDI as the SAT asks
+         (concept 84111506, unit ACT). Shared by all companies: each one sets
+         its tax and income account on it. -->
+    <record id="product_advance" model="product.product">
+        <field name="name">Anticipo</field>
+        <field name="type">service</field>
+        <field name="sale_ok" eval="True" />
+        <field name="purchase_ok" eval="False" />
+        <field name="list_price" eval="0.0" />
+        <field name="company_id" eval="False" />
+        <field
+            name="l10n_mx_cfdi_product_code_id"
+            ref="l10n_mx_catalogs.c_clave_prod_serv_84111506"
+        />
+        <field
+            name="l10n_mx_cfdi_product_measurement_unit_id"
+            ref="l10n_mx_catalogs.c_clave_unidad_ACT"
+        />
+    </record>
+</odoo>

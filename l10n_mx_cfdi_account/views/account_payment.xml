@@ -36,6 +36,23 @@
                         invisible="state != 'posted' or l10n_mx_cfdi_auto == True or cfdi_document_id != False"
                     />
                 </div>
+                <field
+                    name="l10n_mx_cfdi_advance_amount"
+                    invisible="l10n_mx_cfdi_enabled == False or l10n_mx_cfdi_advance_amount == 0"
+                />
+                <div
+                    colspan="2"
+                    invisible="l10n_mx_cfdi_enabled == False or l10n_mx_cfdi_advance_amount == 0 or state not in ('paid', 'reconciled') or payment_type != 'inbound'"
+                >
+                    <button
+                        name="action_l10n_mx_cfdi_invoice_advance"
+                        type="object"
+                        string="Invoice the advance"
+                        class="btn btn-info btn-sm"
+                        groups="account.group_account_invoice"
+                        confirm="An income CFDI of the surplus will be stamped as an advance and applied to this payment. Continue?"
+                    />
+                </div>
             </field>
         </field>
     </record>

@@ -14,3 +14,7 @@ class ResConfigSettings(models.TransientModel):
         related="company_id.l10n_mx_cfdi_sat_69b_check",
         readonly=False,
     )
+    l10n_mx_cfdi_advance_product_id = fields.Many2one(
+        related="company_id.l10n_mx_cfdi_advance_product_id",
+        readonly=False,
+    )

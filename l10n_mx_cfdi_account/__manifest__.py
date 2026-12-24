@@ -11,6 +11,7 @@
     "data": [
         "security/ir.access.csv",
         "data/ir_cron_data.xml",
+        "data/product_data.xml",
         "views/account_move.xml",
         "views/account_payment_register.xml",
         "views/account_payment.xml",

@@ -19,6 +19,12 @@
                     >
                         <field name="l10n_mx_cfdi_sat_69b_check" />
                     </setting>
+                    <setting
+                        string="Advance product"
+                        help="Product of the invoice of the surplus of a customer payment. Empty: the shared Anticipo product."
+                    >
+                        <field name="l10n_mx_cfdi_advance_product_id" />
+                    </setting>
                 </block>
             </xpath>
         </field>

@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from satcfdi.create.cfd import pago20
 from satcfdi.create.compute import make_pago_totales
 
-from odoo import api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import json_float_round
 
@@ -55,6 +55,136 @@ class AccountPayment(models.Model):
         related="company_id.l10n_mx_cfdi_enabled",
         readonly=True,
     )
+    l10n_mx_cfdi_advance_amount = fields.Monetary(
+        string="Unapplied surplus",
+        compute="_compute_l10n_mx_cfdi_advance_amount",
+        help="What the customer paid and no invoice took: an advance, to be "
+        "invoiced with its own CFDI.",
+    )
+
+    @api.depends(
+        "move_id.state", "move_id.line_ids.amount_residual_currency", "payment_type"
+    )
+    def _compute_l10n_mx_cfdi_advance_amount(self):
+        for payment in self:
+            amount = 0.0
+            # The payment states changed with Odoo 18: its posted entry decides.
+            if payment.payment_type == "inbound" and payment.move_id.state == "posted":
+                amount = -sum(
+                    payment._l10n_mx_cfdi_open_receivable_lines().mapped(
+                        "amount_residual_currency"
+                    )
+                )
+            payment.l10n_mx_cfdi_advance_amount = max(amount, 0.0)
+
+    def _l10n_mx_cfdi_open_receivable_lines(self):
+        self.ensure_one()
+        return self.move_id.line_ids.filtered(
+            lambda line: (
+                line.account_id.account_type == "asset_receivable"
+                and not line.reconciled
+            )
+        )
+
+    def action_l10n_mx_cfdi_invoice_advance(self):
+        """Invoice the surplus of the payment as an advance, and apply it.
+
+        The SAT asks for an income CFDI of an advance: PUE, with the payment
+        form it was received with, and a single concept 84111506 «Anticipo del
+        bien o servicio», unit ACT, its taxes included in the amount. The
+        invoice is posted, so it is stamped when the company stamps
+        automatically, and reconciled with the surplus of the payment.
+        """
+        self.ensure_one()
+        amount = self.l10n_mx_cfdi_advance_amount
+        if amount <= 0:
+            raise UserError(
+                self.env._("The payment %s has no surplus to invoice.", self.name)
+            )
+        company = self.company_id
+        product = company._l10n_mx_cfdi_advance_product()
+        if not product:
+            raise UserError(self.env._("Set the advance product in the CFDI settings."))
+        invoice = (
+            self.env["account.move"]
+            .with_company(company)
+            .create(self._l10n_mx_cfdi_advance_invoice_vals(product, amount))
+        )
+        invoice.action_post()
+        (
+            self._l10n_mx_cfdi_open_receivable_lines()
+            + invoice.line_ids.filtered(
+                lambda line: line.account_id.account_type == "asset_receivable"
+            )
+        ).reconcile()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "account.move",
+            "res_id": invoice.id,
+            "view_mode": "form",
+        }
+
+    def _l10n_mx_cfdi_advance_invoice_vals(self, product, amount):
+        self.ensure_one()
+        company = self.company_id
+        partner = self.partner_id.commercial_partner_id
+        taxes = (
+            product.taxes_id.filtered(lambda tax: tax.company_id == company)
+            or company.account_sale_tax_id
+        )
+        fiscal_position = (
+            self.env["account.fiscal.position"]
+            .with_company(company)
+            ._get_fiscal_position(partner)
+        )
+        taxes = fiscal_position.map_tax(taxes)
+        return {
+            "move_type": "out_invoice",
+            "company_id": company.id,
+            "partner_id": self.partner_id.id,
+            "currency_id": self.currency_id.id,
+            "invoice_date": fields.Date.context_today(self),
+            "fiscal_position_id": fiscal_position.id,
+            "document_tax_mode": "tax_excluded",
+            "payment_method_id": self.env.ref("l10n_mx_catalogs.c_metodo_pago_PUE").id,
+            "payment_form_id": self.payment_form_id.id,
+            "invoice_line_ids": [
+                Command.create(
+                    {
+                        "product_id": product.id,
+                        "name": "Anticipo del bien o servicio",
+                        "quantity": 1,
+                        "price_unit": self._l10n_mx_cfdi_advance_price_unit(
+                            taxes, amount
+                        ),
+                        "tax_ids": [Command.set(taxes.ids)],
+                    }
+                )
+            ],
+        }
+
+    def _l10n_mx_cfdi_advance_price_unit(self, taxes, amount):
+        """Price unit without taxes whose total with ``taxes`` is ``amount``."""
+        self.ensure_one()
+        currency = self.currency_id
+        rounding = self.company_id.tax_calculation_rounding_method
+
+        def total(price_unit, special_mode=False):
+            return taxes._get_tax_details(
+                price_unit,
+                1.0,
+                precision_rounding=currency.rounding,
+                rounding_method=rounding,
+                special_mode=special_mode,
+                document_tax_mode="tax_excluded",
+            )
+
+        base = currency.round(total(amount, "total_included")["total_excluded"])
+        # A rounded base can miss the amount by a cent: try its neighbours.
+        for candidate in (base, base - currency.rounding, base + currency.rounding):
+            if not currency.compare_amounts(total(candidate)["total_included"], amount):
+                return candidate
+        return base
 
     @api.depends("related_cert_ids")
     def _compute_cfdi_document_id(self):

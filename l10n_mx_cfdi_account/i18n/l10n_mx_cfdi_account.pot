@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 04:03+0000\n"
-"PO-Revision-Date: 2026-12-23 04:03+0000\n"
+"POT-Creation-Date: 2026-12-24 03:19+0000\n"
+"PO-Revision-Date: 2026-12-24 03:19+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -290,6 +290,25 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_partner__l10n_mx_edi_addenda_doc
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_users__l10n_mx_edi_addenda_doc
 msgid "Addenda Documentation"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_company__l10n_mx_cfdi_advance_product_id
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_config_settings__l10n_mx_cfdi_advance_product_id
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.res_config_settings_view_form
+msgid "Advance product"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"An income CFDI of the surplus will be stamped as an advance and applied to "
+"this payment. Continue?"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model:product.template,name:l10n_mx_cfdi_account.product_advance_product_template
+msgid "Anticipo"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
@@ -760,6 +779,11 @@ msgid "Invoice name does not contain a numeric postfix."
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid "Invoice the advance"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_ir_ui_view__l10n_mx_edi_addenda_flag
 msgid "Is an addenda?"
 msgstr ""
@@ -898,6 +922,22 @@ msgid "Precio Unitario"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_res_company__l10n_mx_cfdi_advance_product_id
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_res_config_settings__l10n_mx_cfdi_advance_product_id
+msgid ""
+"Product of the invoice of the surplus of a customer payment, an advance with"
+" its own CFDI. Its tax and income account are those of the advance. Empty: "
+"the shared «Anticipo» product."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.res_config_settings_view_form
+msgid ""
+"Product of the invoice of the surplus of a customer payment. Empty: the "
+"shared Anticipo product."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_l10n_mx_cfdi_account_document_cancel__cancel_reason_id
 msgid "Razón"
 msgstr ""
@@ -995,6 +1035,12 @@ msgid "Send"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_payment.py:0
+msgid "Set the advance product in the CFDI settings."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.certificate_cancel_wizard_form
 msgid "Simular operación"
 msgstr ""
@@ -1056,6 +1102,12 @@ msgstr ""
 #. module: l10n_mx_cfdi_account
 #. odoo-python
 #: code:addons/l10n_mx_cfdi_account/models/account_payment.py:0
+msgid "The payment %s has no surplus to invoice."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_payment.py:0
 msgid "The payment already has a related CFDI."
 msgstr ""
 
@@ -1088,6 +1140,11 @@ msgid "Unable to determine the origin document name."
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_advance_amount
+msgid "Unapplied surplus"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_bank_statement_line__cfdi_use_id
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__cfdi_use_id
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_payment__cfdi_use_id
@@ -1105,6 +1162,13 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_partner__l10n_mx_edi_addenda_name
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_users__l10n_mx_edi_addenda_name
 msgid "View Name"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_advance_amount
+msgid ""
+"What the customer paid and no invoice took: an advance, to be invoiced with "
+"its own CFDI."
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
