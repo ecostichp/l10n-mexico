@@ -287,16 +287,18 @@ class AccountMove(models.Model):
         posted._l10n_mx_cfdi_stamp_posted_refunds()
         return posted
 
-    def _l10n_mx_cfdi_check_issuer_company(self):
+    def _l10n_mx_cfdi_check_issuer_company(self, required_only=True):
         """Refuse to post a customer document with the issuer of another company.
 
         Its CFDI would carry the RFC of the other company. An issuer without a
-        company is valid for any company.
+        company is valid for any company. When posting, only documents that
+        require a CFDI are checked; when stamping (``required_only=False``),
+        every one, since "Generar CFDI" also stamps a document that doesn't.
         """
         for move in self.filtered(
             lambda m: (
                 m.move_type in ("out_invoice", "out_refund")
-                and m.cfdi_required
+                and (m.cfdi_required or not required_only)
                 and m.issuer_id.company_id
                 and m.issuer_id.company_id != m.company_id
             )
@@ -551,6 +553,7 @@ class AccountMove(models.Model):
         """
         self.ensure_one()
 
+        self._l10n_mx_cfdi_check_issuer_company(required_only=False)
         self._validate_invoice_cfdi_required_fields()
         self._validate_cfdi_relation_fields()
         self._l10n_mx_cfdi_check_receiver_not_on_sat_blacklist()
@@ -1141,6 +1144,7 @@ class AccountMove(models.Model):
         invoice, not the origin of the credit note.
         """
         for refund in self:
+            refund._l10n_mx_cfdi_check_issuer_company(required_only=False)
             refund._validate_cfdi_relation_fields()
             err_msg = refund.validate_invoice_items_for_cfdi_generation()
             if err_msg:
