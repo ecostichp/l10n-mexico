@@ -341,6 +341,34 @@ class TestAccountMove(CFDIAccountTestCommon):
         self.assertEqual(invoice.cfdi_document_id.uuid, uuid)
         self.assertEqual(invoice.cfdi_document_id.state, "published")
 
+    def test_orphan_stamp_of_a_changed_cfdi_is_not_reused(self):
+        """An orphan stamp is reused only for the same CFDI, not for a changed one."""
+        invoice = self._post_cfdi_invoice(self._create_cfdi_invoice())
+        with self._mock_cfdi_publish():
+            invoice.action_generate_cfdi()
+        document = invoice.cfdi_document_id
+        old_uuid = document.uuid
+        invoice.related_cert_ids = [(3, document.id)]
+        document.unlink()
+        # The use of CFDI changes, the total doesn't: it is another CFDI.
+        invoice.cfdi_use_id = self.env.ref("l10n_mx_catalogs.c_uso_cfdi_G01")
+        new_uuid = "66666666-6666-6666-6666-666666666666"
+        response = dict(
+            ACTIVE_CFDI_RESPONSE,
+            uuid=new_uuid,
+            xml=ACTIVE_CFDI_RESPONSE["xml"].replace(
+                ACTIVE_CFDI_RESPONSE["uuid"].encode(), new_uuid.encode()
+            ),
+        )
+        with patch.object(
+            type(self.service), "create_cfdi", return_value=response
+        ) as stamped:
+            invoice.action_generate_cfdi()
+        stamped.assert_called_once()
+        self.assertEqual(invoice.cfdi_document_id.uuid, new_uuid)
+        old = self.env["l10n_mx_cfdi.stamp_log"].search([("uuid", "=", old_uuid)])
+        self.assertFalse(old.document_id)
+
     @mute_logger("odoo.addons.l10n_mx_cfdi_account.models.cfdi_document")
     def test_failed_step_after_the_stamp_keeps_the_cfdi(self):
         invoice = self._post_cfdi_invoice(self._create_cfdi_invoice())
