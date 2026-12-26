@@ -561,6 +561,8 @@ class AccountPayment(models.Model):
         )
         if not same_currency:
             self._cfdi_convert_pago_amounts(pago, doctos)
+            # What was received, also when a surplus was not paid to an invoice.
+            pago["Monto"] = payment_amount
             return
         paid_sum = sum(Decimal(str(d.get("ImpPagado") or 0)) for d in doctos)
         if paid_sum == payment_amount:
@@ -650,12 +652,26 @@ class AccountPayment(models.Model):
         return self._cfdi_exchange_rate(mxn, Decimal("0.000001"))
 
     def _cfdi_docto_equivalencia_dr(self, invoice):
-        """Units of document currency per 1 unit of payment currency."""
+        """Units of document currency per 1 unit of payment currency.
+
+        What the reconciliation applied, so ImpPagado = Monto x EquivalenciaDR.
+        It is the rate of the date of the payment, unless it was registered
+        with what was received and the difference as an exchange difference:
+        then Odoo applies another rate, e.g. the one of the bank.
+        """
         self.ensure_one()
         if invoice.currency_id == self.currency_id:
             return Decimal("1")
         # SAT allows up to 10 decimal places for EquivalenciaDR.
-        return self._cfdi_exchange_rate(invoice.currency_id, Decimal("0.0000000001"))
+        precision = Decimal("0.0000000001")
+        partials = invoice.line_ids.matched_credit_ids.filtered(
+            lambda partial: partial.credit_move_id.move_id == self.move_id
+        )
+        paid = sum(Decimal(str(p.debit_amount_currency)) for p in partials)
+        received = sum(Decimal(str(p.credit_amount_currency)) for p in partials)
+        if paid and received:
+            return (paid / received).quantize(precision, rounding=ROUND_HALF_UP)
+        return self._cfdi_exchange_rate(invoice.currency_id, precision)
 
     def _cfdi_exchange_rate(self, to_currency, precision):
         """Units of ``to_currency`` per 1 unit of payment currency.
