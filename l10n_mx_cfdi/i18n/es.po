@@ -2684,3 +2684,17 @@ msgstr "C.P."
 #: model:ir.model.fields,help:l10n_mx_cfdi.field_l10n_mx_cfdi_document__pac_provider
 msgid "satcfdi PAC code used when the CFDI was stamped."
 msgstr "Código PAC de satcfdi que se usó al timbrar el CFDI."
+
+#. module: l10n_mx_cfdi
+#. odoo-python
+#: code:addons/l10n_mx_cfdi/models/cfdi_stamp_log.py:0
+msgid "Cancelled at the SAT."
+msgstr "Cancelado en el SAT."
+
+#. module: l10n_mx_cfdi
+#. odoo-python
+#: code:addons/l10n_mx_cfdi/models/cfdi_stamp_log.py:0
+msgid ""
+"The receiver rejected the cancellation: the stamp is still valid at the SAT."
+msgstr ""
+"El receptor rechazó la cancelación: el timbre sigue vigente en el SAT."

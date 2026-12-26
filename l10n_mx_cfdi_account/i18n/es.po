@@ -1244,3 +1244,26 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_l10n_mx_cfdi_account_dl_cfdi_files_wizard__zip_file
 msgid "Zip File"
 msgstr "Archivo ZIP"
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_partial_reconcile.py:0
+msgid ""
+"The compensation of %(refund)s was not stamped: the credit note and the "
+"invoice are in different currencies and it was not applied with the "
+"exchange rate of today. Apply it from the outstanding credits of the "
+"invoice."
+msgstr ""
+"No se timbró la compensación de %(refund)s: la nota de crédito y la factura "
+"están en monedas distintas y no se aplicó con el tipo de cambio de hoy. "
+"Aplícala desde los créditos pendientes de la factura."
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_partial_reconcile.py:0
+msgid ""
+"The payment was not applied with the exchange rate of %(date)s, so its "
+"complement would not match what was paid."
+msgstr ""
+"El pago no se aplicó con el tipo de cambio del %(date)s, así que su "
+"complemento no coincidiría con lo pagado."
