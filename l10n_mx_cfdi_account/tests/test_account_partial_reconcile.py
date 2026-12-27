@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from unittest.mock import patch
 
 from odoo import fields
@@ -595,8 +595,15 @@ class TestReconcilePaymentCFDI(CFDIAccountTestCommon):
         self.assertEqual(docto["EquivalenciaDR"], Decimal(equivalencia))
         self.assertEqual(docto["ImpPagado"], Decimal(paid))
         taxes = [node for nodes in pago["ImpuestosP"].values() for node in nodes]
-        self.assertEqual(taxes[0]["BaseP"], Decimal(base))
-        self.assertEqual(taxes[0]["ImporteP"], Decimal(tax))
+        tax_dr = docto["ImpuestosDR"]["TrasladosDR"][0]
+        for name, expected in (("Base", base), ("Importe", tax)):
+            amount = taxes[0][f"{name}P"]
+            self.assertEqual(amount.quantize(Decimal("0.01")), Decimal(expected))
+            # What the PAC checks: with 6 decimals, not with those of the currency.
+            converted = tax_dr[f"{name}DR"] / docto["EquivalenciaDR"]
+            self.assertEqual(
+                amount, converted.quantize(Decimal("0.000001"), ROUND_HALF_UP)
+            )
 
     def test_compensation_of_an_invoice_booked_at_another_rate(self):
         """The credit note is in the company currency, the invoice is not.
@@ -714,8 +721,7 @@ class TestReconcilePaymentCFDI(CFDIAccountTestCommon):
         # MXN per unit of the company currency when booked and today; then
         # Monto, EquivalenciaDR, ImpPagado, BaseP and ImporteP.
         cases = [
-            (mxn, 1800, 50, 18.0, 20.0)
-            + ("58.00", "20", "1160.00", "50.00", "8.00"),
+            (mxn, 1800, 50, 18.0, 20.0) + ("58.00", "20", "1160.00", "50.00", "8.00"),
             (mxn, 1800, 50, 18.0, 17.3271)
             + ("58.00", "17.3270689655", "1004.97", "50.00", "8.00"),
             (company_currency, 100, 900, 18.0, 17.3271)

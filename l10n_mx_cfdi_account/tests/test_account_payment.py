@@ -733,8 +733,9 @@ class TestAccountPayment(CFDIAccountTestCommon):
         self.assertEqual(traslado_dr["BaseDR"], Decimal("100.00"))
         self.assertEqual(traslado_dr["ImporteDR"], Decimal("16.00"))
         traslado_p = pago["ImpuestosP"]["TrasladosP"][0]
-        self.assertEqual(str(traslado_p["BaseP"]), "1823.45")
-        self.assertEqual(str(traslado_p["ImporteP"]), "291.75")
+        # With 6 decimals, as the PAC checks them; the totals, with 2.
+        self.assertEqual(str(traslado_p["BaseP"]), "1823.448275")
+        self.assertEqual(str(traslado_p["ImporteP"]), "291.751724")
         totales = pagos["Totales"]
         self.assertEqual(totales["MontoTotalPagos"], Decimal("2115.20"))
         self.assertEqual(totales["TotalTrasladosBaseIVA16"], Decimal("1823.45"))
@@ -788,8 +789,8 @@ class TestAccountPayment(CFDIAccountTestCommon):
         self.assertEqual(docto["EquivalenciaDR"], Decimal("23.2"))
         self.assertEqual(pago["Monto"], Decimal("500.00"))
         traslado_p = pago["ImpuestosP"]["TrasladosP"][0]
-        self.assertEqual(traslado_p["BaseP"], Decimal("431.03"))
-        self.assertEqual(traslado_p["ImporteP"], Decimal("68.97"))
+        self.assertEqual(traslado_p["BaseP"], Decimal("431.034483"))
+        self.assertEqual(traslado_p["ImporteP"], Decimal("68.965517"))
 
     def test_prepare_payment_cfdi_surplus_in_another_currency(self):
         """Monto is what was received, not only what was paid to the invoice."""
