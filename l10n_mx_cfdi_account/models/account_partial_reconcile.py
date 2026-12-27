@@ -8,6 +8,9 @@ from satcfdi.create.compute import make_impuestos_p
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+# Partials of the reconciliation in progress, in the data of the transaction.
+RECONCILING = "l10n_mx_cfdi_account.reconciling"
+
 
 class AccountPartialReconcile(models.Model):
     _inherit = "account.partial.reconcile"
@@ -21,11 +24,17 @@ class AccountPartialReconcile(models.Model):
         """
 
         partials = super().create(vals_list)
-        # Odoo books the exchange differences after creating the partials, so
-        # what is stamped here has to work them out: see _l10n_mx_cfdi_applied().
-        res = partials.with_context(l10n_mx_cfdi_reconciling=True)
+        reconciling = self.env.cr.precommit.data.get(RECONCILING)
+        if reconciling is None:
+            partials._l10n_mx_cfdi_stamp_reconciled()
+        else:
+            # Stamped when the reconciliation ends, see _reconcile_plan().
+            reconciling.extend(partials.ids)
+        return partials
 
-        move_line_ids = res.debit_move_id | res.credit_move_id
+    def _l10n_mx_cfdi_stamp_reconciled(self):
+        """Stamp the CFDIs these reconciliations require."""
+        move_line_ids = self.debit_move_id | self.credit_move_id
         for move in move_line_ids.move_id:
             if not move.company_id.l10n_mx_cfdi_auto:
                 continue
@@ -46,8 +55,7 @@ class AccountPartialReconcile(models.Model):
             ):
                 move.create_refund_cfdi()
 
-        res._l10n_mx_cfdi_stamp_compensations()
-        return partials
+        self._l10n_mx_cfdi_stamp_compensations()
 
     def unlink(self):
         """Cancel related Payments CFDI if any.
@@ -174,42 +182,15 @@ class AccountPartialReconcile(models.Model):
         line, "debit" or "credit", which is in the company currency."""
         self.ensure_one()
         other_side = "credit" if side == "debit" else "debit"
-        line = self[f"{side}_move_id"]
-        if self.exchange_move_id:
-            partials = line[f"matched_{other_side}_ids"].filtered(
-                lambda partial: (
-                    partial[f"{other_side}_move_id"].move_id == self.exchange_move_id
-                )
+        partials = self[f"{side}_move_id"][f"matched_{other_side}_ids"].filtered(
+            lambda partial: (
+                partial[f"{other_side}_move_id"].move_id == self.exchange_move_id
             )
-            return sum(
-                (Decimal(str(p[f"{side}_amount_currency"])) for p in partials),
-                Decimal(0),
-            )
-        if not self.env.context.get("l10n_mx_cfdi_reconciling") or self.env.context.get(
-            "no_exchange_difference"
-        ):
-            return Decimal(0)
-        # Not booked yet: with the rate Odoo is reconciling with, up to what is
-        # left of the line.
-        currency = self[f"{other_side}_currency_id"]
-        rates = line._prepare_move_line_residual_amounts(
-            {
-                "aml": line,
-                "amount_residual": line.balance,
-                "amount_residual_currency": line.amount_currency,
-            },
-            currency,
-            other_aml_values={"aml": self[f"{other_side}_move_id"]},
         )
-        rate = rates.get(currency, {}).get("rate")
-        if not rate:
-            return Decimal(0)
-        total = self.company_currency_id.round(
-            self[f"{other_side}_amount_currency"] / rate
+        return sum(
+            (Decimal(str(partial[f"{side}_amount_currency"])) for partial in partials),
+            Decimal(0),
         )
-        difference = Decimal(str(total)) - Decimal(str(self[f"{side}_amount_currency"]))
-        left = Decimal(str(abs(line.amount_residual)))
-        return min(max(difference, Decimal(0)), left)
 
     def _l10n_mx_cfdi_applied_at_rate_of(self, date):
         """Whether the payment was applied with the exchange rate of ``date``.
@@ -227,9 +208,12 @@ class AccountPartialReconcile(models.Model):
         company = self.debit_move_id.move_id.company_id
         rate = self._l10n_mx_cfdi_rate(currency, invoice_currency, company, date, 10)
         paid, received = self._l10n_mx_cfdi_applied()
-        return (
-            invoice_currency.compare_amounts(float(received * rate), float(paid)) == 0
-        )
+        # Rounding is not another rate. What is applied is rounded to cents, and
+        # so were the taxes of the document in a foreign currency when it was
+        # booked: 1160 / 18 is 64.44, but 64.44 x 18 is 1159.92.
+        cent = Decimal(str(currency.rounding))
+        invoice_cent = Decimal(str(invoice_currency.rounding))
+        return abs(received * rate - paid) <= cent * rate + invoice_cent
 
     @api.model
     def _l10n_mx_cfdi_rate(self, from_currency, to_currency, company, date, digits):
@@ -286,9 +270,15 @@ class AccountPartialReconcile(models.Model):
         paid, received = self._l10n_mx_cfdi_applied()
         amount, amount_paid = float(received), float(paid)
         # The balance before this payment: the earlier ones are already paid.
-        earlier = invoice.line_ids.matched_credit_ids.filtered(lambda p: p.id < self.id)
-        previous_balance = invoice.amount_total - sum(
-            earlier.mapped("debit_amount_currency")
+        partials = invoice.line_ids.matched_credit_ids
+        earlier = partials.filtered(
+            lambda partial: (
+                partial.id < self.id
+                and partial.credit_move_id.move_id not in partials.exchange_move_id
+            )
+        )
+        previous_balance = invoice.amount_total - float(
+            sum(partial._l10n_mx_cfdi_applied()[0] for partial in earlier)
         )
         objeto_imp, impuestos_dr = Payment._l10n_mx_cfdi_impuestos_dr(
             amount_paid, invoice, previous_balance

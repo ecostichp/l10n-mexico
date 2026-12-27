@@ -528,7 +528,7 @@ class AccountPayment(models.Model):
             if partial.credit_move_id.move_id != self.move_id:
                 continue
             # Prefer invoice-currency amount; fall back to company amount.
-            paid = partial.debit_amount_currency or partial.amount
+            paid = float(partial._l10n_mx_cfdi_applied()[0]) or partial.amount
             amount_paid += paid
             previous_balance += paid
         return (
