@@ -652,6 +652,57 @@ class TestReconcilePaymentCFDI(CFDIAccountTestCommon):
         )
         self.assertEqual(invoice.amount_residual, 1044.0)
 
+    def test_payment_of_an_invoice_booked_at_another_rate(self):
+        """Paid at the rate of the day, or with what the bank paid."""
+        mxn, old = self._booked_and_today(20.0, 16.0)
+        for number, amount, equivalencia, base, tax in (
+            (7, 725.0, "16", "625.00", "100.00"),
+            (8, 640.0, "18.125", "551.72", "88.28"),
+        ):
+            with self.subTest(amount=amount):
+                self.company.l10n_mx_cfdi_auto = False
+                invoice = self._stamped(
+                    f"ffffffff-0000-0000-0000-00000000000{number}",
+                    currency_id=mxn.id,
+                    invoice_date=old,
+                    invoice_line_ids=self._lines(10000.0),
+                    **self._ppd(),
+                )
+                self.company.l10n_mx_cfdi_auto = True
+                register = (
+                    self.env["account.payment.register"]
+                    .with_context(active_model="account.move", active_ids=invoice.ids)
+                    .create(
+                        {
+                            "currency_id": self.company.currency_id.id,
+                            "amount": amount,
+                            "payment_difference_handling": "reconcile",
+                            "writeoff_account_id": (
+                                self.company.expense_currency_exchange_account_id.id
+                            ),
+                            "payment_form_id": self.env.ref(
+                                "l10n_mx_catalogs.c_forma_pago_03"
+                            ).id,
+                        }
+                    )
+                )
+                captured, mocked = self._capture()
+                with mocked:
+                    payment = register._create_payments()
+                self.assertEqual(invoice.amount_residual, 0.0)
+                self._assert_payment(
+                    captured[-1],
+                    f"{amount:.2f}",
+                    equivalencia,
+                    "11600.00",
+                    base,
+                    tax,
+                )
+                # Stamped later, the exchange difference is already booked.
+                self.assertEqual(
+                    payment._cfdi_docto_equivalencia_dr(invoice), Decimal(equivalencia)
+                )
+
     def test_compensation_not_applied_at_the_rate_of_the_day_is_not_stamped(self):
         invoice, refund = self._two_currencies()
         captured, mocked = self._capture()

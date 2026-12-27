@@ -667,10 +667,13 @@ class AccountPayment(models.Model):
         partials = invoice.line_ids.matched_credit_ids.filtered(
             lambda partial: partial.credit_move_id.move_id == self.move_id
         )
-        paid = sum(Decimal(str(p.debit_amount_currency)) for p in partials)
-        received = sum(Decimal(str(p.credit_amount_currency)) for p in partials)
-        if paid and received:
-            return (paid / received).quantize(precision, rounding=ROUND_HALF_UP)
+        company_currency = self.company_id.currency_id
+        if partials and company_currency in (self.currency_id | invoice.currency_id):
+            applied = [partial._l10n_mx_cfdi_applied() for partial in partials]
+            paid = sum(amounts[0] for amounts in applied)
+            received = sum(amounts[1] for amounts in applied)
+            if paid and received:
+                return (paid / received).quantize(precision, rounding=ROUND_HALF_UP)
         return self._cfdi_exchange_rate(invoice.currency_id, precision)
 
     def _cfdi_exchange_rate(self, to_currency, precision):
