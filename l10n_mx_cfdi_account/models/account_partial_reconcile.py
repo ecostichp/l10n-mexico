@@ -1,5 +1,4 @@
 import functools
-from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from satcfdi.create.cfd import pago20
@@ -307,6 +306,8 @@ class AccountPartialReconcile(models.Model):
             impuestos_dr=impuestos_dr,
         )
         docto["MetodoDePagoDR"] = invoice.payment_method_id.code
+        # Before the date of the CFDI, so that it is never later
+        fecha_pago = invoice._l10n_mx_cfdi_payment_datetime(payment_date)
         fecha = invoice._format_cfdi_date_str(payment_date)
         mxn = self.env.ref("base.MXN")
         if currency == mxn:
@@ -317,8 +318,7 @@ class AccountPartialReconcile(models.Model):
             )
         monto = Payment._cfdi_amount(amount, currency)
         pago = pago20.Pago(
-            # CFDI dates are naive local times, as the SAT defines them
-            fecha_pago=datetime.strptime(fecha, "%Y-%m-%dT%H:%M:%S"),
+            fecha_pago=fecha_pago,
             forma_de_pago_p=getattr(payment_form, "code", payment_form),
             moneda_p=currency.name,
             monto=monto,

@@ -1,3 +1,4 @@
+from datetime import datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from unittest.mock import patch
 
@@ -828,3 +829,28 @@ class TestReconcilePaymentCFDI(CFDIAccountTestCommon):
         with patch.object(type(documents), "cancel", autospec=True) as cancel:
             self._receivable(invoice).remove_move_reconcile()
         cancel.assert_called_once_with(documents, "02")
+
+    def test_statement_line_payment_date_is_the_one_of_the_line(self):
+        """FechaPago is the day of the line, even if it is stamped weeks later."""
+        invoice = self._stamped("eeeeeeee-0000-0000-0000-000000000002", **self._ppd())
+        journal = self.env["account.journal"].create(
+            {"name": "Caja de prueba", "type": "cash", "code": "CJP2"}
+        )
+        paid_on = fields.Date.context_today(invoice) - timedelta(days=20)
+        line = self.env["account.bank.statement.line"].create(
+            {
+                "journal_id": journal.id,
+                "date": paid_on,
+                "payment_ref": "Efectivo",
+                "partner_id": invoice.partner_id.id,
+                "amount": invoice.amount_total,
+                "counterpart_account_id": self._receivable(invoice).account_id.id,
+            }
+        )
+        (self._receivable(invoice) + self._receivable(line.move_id)).reconcile()
+        captured, mocked = self._capture()
+        with mocked:
+            line._l10n_mx_cfdi_create_payment_cfdi("01")
+        paid = captured[-1]["Complemento"]["Pago"][0]["FechaPago"]
+        self.assertEqual(paid, datetime.combine(paid_on, time(12)))
+        self.assertLessEqual(paid, datetime.fromisoformat(str(captured[-1]["Fecha"])))
