@@ -5,7 +5,7 @@
     "website": "https://github.com/OCA/l10n-mexico",
     "license": "LGPL-3",
     "category": "Accounting",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.1.1",
     "depends": ["l10n_mx_catalogs", "product"],
     "external_dependencies": {
         "python": ["satcfdi>=26.12.1"],
