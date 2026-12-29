@@ -155,11 +155,14 @@ class AccountPayment(models.Model):
         The SAT asks for an income CFDI of an advance: PUE, with the payment
         form it was received with, and a single concept 84111506 «Anticipo del
         bien o servicio», unit ACT, its taxes included in the amount. The
-        invoice is posted, so it is stamped when the company stamps
-        automatically, and reconciled with the surplus of the payment.
+        invoice is posted, stamped and reconciled with the surplus of the
+        payment.
 
         A pending payment complement is stamped first. If the advance fails
         afterwards, the next attempt reuses that stamp: it is of the payment.
+
+        The user asks for both stamps with the button, so they do not depend
+        on the automatic stamping of the company.
         """
         self.ensure_one()
         amount = self.l10n_mx_cfdi_advance_amount
@@ -171,7 +174,7 @@ class AccountPayment(models.Model):
         product = company._l10n_mx_cfdi_advance_product()
         if not product:
             raise UserError(self.env._("Set the advance product in the CFDI settings."))
-        if company.l10n_mx_cfdi_auto and self.l10n_mx_cfdi_missing_complement:
+        if self.l10n_mx_cfdi_missing_complement:
             self.create_payment_cfdi()
         invoice = (
             self.env["account.move"]
@@ -179,6 +182,8 @@ class AccountPayment(models.Model):
             .create(self._l10n_mx_cfdi_advance_invoice_vals(product, amount))
         )
         invoice.action_post()
+        if invoice.cfdi_document_id.state != "published":
+            invoice.action_generate_cfdi()
         (
             self._l10n_mx_cfdi_open_receivable_lines()
             + invoice.line_ids.filtered(
@@ -208,6 +213,7 @@ class AccountPayment(models.Model):
         taxes = fiscal_position.map_tax(taxes)
         return {
             "move_type": "out_invoice",
+            "cfdi_required": True,
             "company_id": company.id,
             "partner_id": self.partner_id.id,
             "currency_id": self.currency_id.id,

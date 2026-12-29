@@ -7,12 +7,20 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="before">
                 <field name="l10n_mx_cfdi_missing_complement" invisible="1" />
+                <!-- One button at a time: each notice has the condition of its button. -->
                 <div
                     class="alert alert-warning mb-2"
                     role="alert"
-                    invisible="not l10n_mx_cfdi_missing_complement"
+                    invisible="not l10n_mx_cfdi_missing_complement or (l10n_mx_cfdi_advance_amount != 0 and state in ('paid', 'reconciled'))"
                 >
-                    The payment complement is pending. It is stamped when the whole payment is applied to invoices. If there is really a surplus, stamp it with the button.
+                    The payment complement is pending. If the invoices are right, click "Stamp payment complement".
+                </div>
+                <div
+                    class="alert alert-warning mb-2"
+                    role="alert"
+                    invisible="not l10n_mx_cfdi_missing_complement or l10n_mx_cfdi_advance_amount == 0 or state not in ('paid', 'reconciled')"
+                >
+                    The payment complement is pending. Apply the balance left to more invoices or, if it is really a surplus, click "Stamp complement and advance".
                 </div>
             </xpath>
             <field name="date" position="before">
@@ -43,8 +51,8 @@
                         string="Stamp payment complement"
                         class="btn btn-info btn-sm"
                         groups="account.group_account_invoice"
-                        invisible="not l10n_mx_cfdi_missing_complement"
-                        confirm="The complement will have the invoices this payment already pays. If it has a balance left, it can no longer pay other PPD invoices: it is invoiced as an advance. Continue?"
+                        invisible="not l10n_mx_cfdi_missing_complement or (l10n_mx_cfdi_advance_amount != 0 and state in ('paid', 'reconciled'))"
+                        confirm="The complement will be stamped with the invoices this payment covers. Continue?"
                     />
                 </div>
                 <field
@@ -58,10 +66,20 @@
                     <button
                         name="action_l10n_mx_cfdi_invoice_advance"
                         type="object"
+                        string="Stamp complement and advance"
+                        class="btn btn-info btn-sm"
+                        groups="account.group_account_invoice"
+                        invisible="not l10n_mx_cfdi_missing_complement"
+                        confirm="The complement will be stamped with the invoices this payment already covers, and the surplus will be invoiced as an advance. Continue?"
+                    />
+                    <button
+                        name="action_l10n_mx_cfdi_invoice_advance"
+                        type="object"
                         string="Invoice the advance"
                         class="btn btn-info btn-sm"
                         groups="account.group_account_invoice"
-                        confirm="An income CFDI of the surplus will be stamped as an advance and applied to this payment. If the payment complement is pending, it is stamped first. Continue?"
+                        invisible="l10n_mx_cfdi_missing_complement"
+                        confirm="An advance invoice of the surplus will be stamped and applied to this payment. Continue?"
                     />
                 </div>
             </field>

@@ -302,9 +302,8 @@ msgstr ""
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
 msgid ""
-"An income CFDI of the surplus will be stamped as an advance and applied to "
-"this payment. If the payment complement is pending, it is stamped first. "
-"Continue?"
+"An advance invoice of the surplus will be stamped and applied to this "
+"payment. Continue?"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
@@ -1066,6 +1065,11 @@ msgid "Single Cancel"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid "Stamp complement and advance"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model,name:l10n_mx_cfdi_account.model_account_tax
 msgid "Tax"
 msgstr ""
@@ -1080,6 +1084,20 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
 msgid "The CFDI has been published."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The complement will be stamped with the invoices this payment already "
+"covers, and the surplus will be invoiced as an advance. Continue?"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The complement will be stamped with the invoices this payment covers. "
+"Continue?"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
@@ -1109,6 +1127,20 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_mx_cfdi_account/models/account_payment.py:0
 msgid "The payment already has a related CFDI."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The payment complement is pending. Apply the balance left to more invoices "
+"or, if it is really a surplus, click \"Stamp complement and advance\"."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The payment complement is pending. If the invoices are right, click \"Stamp "
+"payment complement\"."
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
@@ -1211,21 +1243,6 @@ msgstr ""
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
 msgid "Stamp payment complement"
-msgstr ""
-
-#. module: l10n_mx_cfdi_account
-#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
-msgid ""
-"The complement will have the invoices this payment already pays. If it has a "
-"balance left, it can no longer pay other PPD invoices: it is invoiced as an "
-"advance. Continue?"
-msgstr ""
-
-#. module: l10n_mx_cfdi_account
-#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
-msgid ""
-"The payment complement is pending. It is stamped when the whole payment is "
-"applied to invoices. If there is really a surplus, stamp it with the button."
 msgstr ""
 
 #. module: l10n_mx_cfdi_account

@@ -305,12 +305,11 @@ msgstr "Producto de anticipo"
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
 msgid ""
-"An income CFDI of the surplus will be stamped as an advance and applied to "
-"this payment. If the payment complement is pending, it is stamped first. "
-"Continue?"
+"An advance invoice of the surplus will be stamped and applied to this "
+"payment. Continue?"
 msgstr ""
-"Se timbrará un CFDI de ingreso por el sobrante como anticipo y se aplicará a"
-" este pago. Si falta el complemento de pago, se timbra primero. ¿Continuar?"
+"Se timbrará una factura de anticipo por el sobrante y se aplicará a este "
+"pago. ¿Continuar?"
 
 #. module: l10n_mx_cfdi_account
 #: model:product.template,name:l10n_mx_cfdi_account.product_advance_product_template
@@ -1099,6 +1098,11 @@ msgid "Single Cancel"
 msgstr "Cancelación individual"
 
 #. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid "Stamp complement and advance"
+msgstr "Timbrar complemento y anticipo"
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model,name:l10n_mx_cfdi_account.model_account_tax
 msgid "Tax"
 msgstr "Impuesto"
@@ -1114,6 +1118,23 @@ msgstr "El CFDI %(uuid)s se timbró, pero falló un paso posterior: %(error)s"
 #: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
 msgid "The CFDI has been published."
 msgstr "El CFDI se publicó."
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The complement will be stamped with the invoices this payment already "
+"covers, and the surplus will be invoiced as an advance. Continue?"
+msgstr ""
+"Se timbrará el complemento con las facturas que ya cubre este pago, y el "
+"sobrante se facturará como anticipo. ¿Continuar?"
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The complement will be stamped with the invoices this payment covers. "
+"Continue?"
+msgstr ""
+"Se timbrará el complemento con las facturas que cubre este pago. ¿Continuar?"
 
 #. module: l10n_mx_cfdi_account
 #. odoo-python
@@ -1148,6 +1169,24 @@ msgstr "El pago %s no tiene sobrante que facturar."
 #: code:addons/l10n_mx_cfdi_account/models/account_payment.py:0
 msgid "The payment already has a related CFDI."
 msgstr "El pago ya tiene un CFDI relacionado."
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The payment complement is pending. Apply the balance left to more invoices "
+"or, if it is really a surplus, click \"Stamp complement and advance\"."
+msgstr ""
+"Falta timbrar el complemento de pago. Aplica lo que sobra a más facturas o, "
+"si de verdad sobra, presiona «Timbrar complemento y anticipo»."
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The payment complement is pending. If the invoices are right, click \"Stamp "
+"payment complement\"."
+msgstr ""
+"Falta timbrar el complemento de pago. Si las facturas están bien, presiona "
+"«Timbrar complemento de pago»."
 
 #. module: l10n_mx_cfdi_account
 #. odoo-python
@@ -1278,26 +1317,6 @@ msgstr "Falta el complemento de pago"
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
 msgid "Stamp payment complement"
 msgstr "Timbrar complemento de pago"
-
-#. module: l10n_mx_cfdi_account
-#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
-msgid ""
-"The complement will have the invoices this payment already pays. If it has a "
-"balance left, it can no longer pay other PPD invoices: it is invoiced as an "
-"advance. Continue?"
-msgstr ""
-"El complemento llevará las facturas que este pago ya cubre. Si le queda "
-"saldo, ese saldo ya no podrá pagar otras facturas PPD: se factura como "
-"anticipo. ¿Continuar?"
-
-#. module: l10n_mx_cfdi_account
-#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
-msgid ""
-"The payment complement is pending. It is stamped when the whole payment is "
-"applied to invoices. If there is really a surplus, stamp it with the button."
-msgstr ""
-"Falta el complemento de pago. Se timbra solo cuando todo el pago queda "
-"aplicado a facturas. Si de verdad sobra dinero, tímbrelo con el botón."
 
 #. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_missing_complement

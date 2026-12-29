@@ -53,8 +53,11 @@ While a payment has a balance left, its complement is not stamped and the
 payment shows a warning. To list these payments, use the **Payment complement
 pending** filter. Payments of a closed fiscal year are left out.
 
-If the balance is really a surplus:
+The payment shows one button at a time:
 
-- Click **Stamp payment complement** to stamp it with the invoices already paid.
-- Or click **Invoice the advance**: the pending complement is stamped first, and
-  then the income CFDI of the surplus.
+- **Stamp complement and advance**, when the complement is pending and the balance
+  is really a surplus: it stamps the complement with the invoices already paid,
+  and then the income CFDI of the surplus.
+- **Stamp payment complement**, when the complement is pending and there is no
+  balance left.
+- **Invoice the advance**, when only the income CFDI of the surplus is pending.

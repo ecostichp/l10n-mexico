@@ -1,6 +1,9 @@
 from unittest.mock import patch
 
+from lxml import etree
+
 from odoo.exceptions import UserError
+from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.l10n_mx_cfdi.tests.common import ACTIVE_CFDI_RESPONSE
 
@@ -77,6 +80,9 @@ class TestAccountPaymentAdvance(CFDIAccountTestCommon):
         self.assertTrue(payment.is_reconciled)
         self.assertEqual(advance.payment_state, "paid")
         self.assertEqual(payment.l10n_mx_cfdi_advance_amount, 0.0)
+        # The button stamps, even if the company does not stamp when it posts.
+        self.assertFalse(self.company.l10n_mx_cfdi_auto)
+        self.assertEqual(advance.cfdi_document_id.state, "published")
 
     def test_advance_of_an_overpayment(self):
         invoice = self._post_cfdi_invoice(self._create_cfdi_invoice())
@@ -90,7 +96,7 @@ class TestAccountPaymentAdvance(CFDIAccountTestCommon):
         self.assertTrue(payment.is_reconciled)
         self.assertEqual(invoice.payment_state, "paid")
 
-    def _advance_of_a_ppd_invoice(self):
+    def _advance_of_a_ppd_invoice(self, auto=True):
         """An overpaid PPD invoice whose surplus is invoiced as an advance.
 
         Returns the payment, its invoice, the advance and the CFDIs stamped.
@@ -101,13 +107,11 @@ class TestAccountPaymentAdvance(CFDIAccountTestCommon):
             )
         )
         self._create_published_invoice_cfdi(invoice)
-        self.company.l10n_mx_cfdi_auto = True
+        self.company.l10n_mx_cfdi_auto = auto
         with self._mock_cfdi_publish() as create_cfdi:
             payment = self._pay(invoice.amount_residual + 116.0, invoice)
             create_cfdi.assert_not_called()
-            action = payment.with_context(
-                default_cfdi_required=True
-            ).action_l10n_mx_cfdi_invoice_advance()
+            action = payment.action_l10n_mx_cfdi_invoice_advance()
         advance = self.env["account.move"].browse(action["res_id"])
         stamped = [call.args[0] for call in create_cfdi.call_args_list]
         return payment, invoice, advance, stamped
@@ -127,6 +131,72 @@ class TestAccountPaymentAdvance(CFDIAccountTestCommon):
         self.assertEqual(len(complement), 1)
         self.assertIn(complement, invoice.related_cert_ids)
         self.assertNotIn(complement, advance.related_cert_ids)
+
+    def test_button_stamps_both_without_automatic_stamping(self):
+        payment, __, advance, stamped = self._advance_of_a_ppd_invoice(auto=False)
+        self.assertEqual([c["TipoDeComprobante"] for c in stamped], ["P", "I"])
+        self.assertEqual(advance.cfdi_document_id.state, "published")
+        self.assertFalse(payment.l10n_mx_cfdi_missing_complement)
+        self.assertTrue(payment.is_reconciled)
+
+    def _visible_buttons(self, payment):
+        """Labels of the CFDI buttons, and number of notices, the payment shows."""
+        view = self.env.ref("account.view_account_payment_form")
+        arch = etree.fromstring(payment.get_view(view.id, "form")["arch"])
+        values = {
+            name: payment[name]
+            for name in (
+                "l10n_mx_cfdi_enabled",
+                "l10n_mx_cfdi_missing_complement",
+                "l10n_mx_cfdi_advance_amount",
+                "payment_type",
+                "state",
+            )
+        }
+
+        def visible(node):
+            return not any(
+                safe_eval(element.get("invisible", "False"), dict(values))
+                for element in [node, *node.iterancestors()]
+            )
+
+        buttons = arch.xpath(
+            "//button[@name='action_generate_cfdi'"
+            " or @name='action_l10n_mx_cfdi_invoice_advance']"
+        )
+        notices = arch.xpath("//div[@role='alert'][contains(., 'complement')]")
+        self.assertEqual((len(buttons), len(notices)), (3, 2))
+        return (
+            [button.get("string") for button in buttons if visible(button)],
+            len([notice for notice in notices if visible(notice)]),
+        )
+
+    def test_one_button_at_a_time(self):
+        invoice = self._post_cfdi_invoice(
+            self._create_cfdi_invoice(
+                payment_method_id=self.env.ref("l10n_mx_catalogs.c_metodo_pago_PPD").id
+            )
+        )
+        self._create_published_invoice_cfdi(invoice)
+        payment = self._pay(invoice.amount_residual + 116.0, invoice)
+        self.assertEqual(
+            self._visible_buttons(payment), (["Stamp complement and advance"], 1)
+        )
+        with self._mock_cfdi_publish():
+            payment.action_generate_cfdi()
+        self.assertEqual(self._visible_buttons(payment), (["Invoice the advance"], 0))
+        self._invoice_advance(payment)
+        self.assertEqual(self._visible_buttons(payment), ([], 0))
+        # Its complement is cancelled, and nothing is left over.
+        payment._l10n_mx_cfdi_published_payment_cfdi().state = "canceled"
+        payment.invalidate_recordset()
+        self.assertEqual(
+            self._visible_buttons(payment), (["Stamp payment complement"], 1)
+        )
+        # A payment without invoices only has its surplus.
+        self.assertEqual(
+            self._visible_buttons(self._pay(1160.0)), (["Invoice the advance"], 0)
+        )
 
     def test_new_complement_does_not_relate_the_advance(self):
         """Stamped again, with the surplus already taken by its advance."""
