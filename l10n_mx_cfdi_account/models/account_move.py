@@ -878,6 +878,21 @@ class AccountMove(models.Model):
 
         return document_dt.strftime("%Y-%m-%dT%H:%M:%S")
 
+    def _l10n_mx_cfdi_is_advance(self):
+        """Whether this is the invoice of an advance: PUE, with nothing but the
+        advance product. No payment complement relates it."""
+        self.ensure_one()
+        product = self.company_id._l10n_mx_cfdi_advance_product()
+        lines = self.invoice_line_ids.filtered(
+            lambda line: line.display_type == "product"
+        )
+        return bool(
+            product
+            and lines
+            and self.payment_method_id.code == "PUE"
+            and all(line.product_id == product for line in lines)
+        )
+
     def _l10n_mx_cfdi_payment_datetime(self, payment_date):
         """FechaPago of a payment complement: when the payment was received.
 

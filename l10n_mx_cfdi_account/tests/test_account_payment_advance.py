@@ -90,6 +90,59 @@ class TestAccountPaymentAdvance(CFDIAccountTestCommon):
         self.assertTrue(payment.is_reconciled)
         self.assertEqual(invoice.payment_state, "paid")
 
+    def _advance_of_a_ppd_invoice(self):
+        """An overpaid PPD invoice whose surplus is invoiced as an advance.
+
+        Returns the payment, its invoice, the advance and the CFDIs stamped.
+        """
+        invoice = self._post_cfdi_invoice(
+            self._create_cfdi_invoice(
+                payment_method_id=self.env.ref("l10n_mx_catalogs.c_metodo_pago_PPD").id
+            )
+        )
+        self._create_published_invoice_cfdi(invoice)
+        self.company.l10n_mx_cfdi_auto = True
+        with self._mock_cfdi_publish() as create_cfdi:
+            payment = self._pay(invoice.amount_residual + 116.0, invoice)
+            create_cfdi.assert_not_called()
+            action = payment.with_context(
+                default_cfdi_required=True
+            ).action_l10n_mx_cfdi_invoice_advance()
+        advance = self.env["account.move"].browse(action["res_id"])
+        stamped = [call.args[0] for call in create_cfdi.call_args_list]
+        return payment, invoice, advance, stamped
+
+    def test_advance_stamps_the_pending_complement_first(self):
+        payment, invoice, advance, stamped = self._advance_of_a_ppd_invoice()
+        self.assertEqual([c["TipoDeComprobante"] for c in stamped], ["P", "I"])
+        pago = stamped[0]["Complemento"]["Pago"][0]
+        self.assertEqual(len(pago["DoctoRelacionado"]), 1)
+        self.assertAlmostEqual(float(pago["Monto"]), payment.amount)
+        self.assertAlmostEqual(
+            float(pago["DoctoRelacionado"][0]["ImpPagado"]), invoice.amount_total
+        )
+        self.assertAlmostEqual(advance.amount_total, 116.0)
+        self.assertTrue(payment.is_reconciled)
+        complement = payment._l10n_mx_cfdi_published_payment_cfdi()
+        self.assertEqual(len(complement), 1)
+        self.assertIn(complement, invoice.related_cert_ids)
+        self.assertNotIn(complement, advance.related_cert_ids)
+
+    def test_new_complement_does_not_relate_the_advance(self):
+        """Stamped again, with the surplus already taken by its advance."""
+        payment, invoice, advance, __ = self._advance_of_a_ppd_invoice()
+        payment._l10n_mx_cfdi_published_payment_cfdi().state = "canceled"
+        self.assertTrue(payment.l10n_mx_cfdi_missing_complement)
+        with self._mock_cfdi_publish() as create_cfdi:
+            payment.action_generate_cfdi()
+        pago = create_cfdi.call_args.args[0]["Complemento"]["Pago"][0]
+        self.assertEqual(len(pago["DoctoRelacionado"]), 1)
+        self.assertAlmostEqual(
+            float(pago["DoctoRelacionado"][0]["ImpPagado"]), invoice.amount_total
+        )
+        complement = payment._l10n_mx_cfdi_published_payment_cfdi()
+        self.assertNotIn(complement, advance.related_cert_ids)
+
     def test_price_unit_matches_the_amount_to_the_cent(self):
         payment = self._pay(10.0)
         for amount in (0.01, 0.05, 0.99, 1.0, 12.34, 99.99, 2000.0, 12345.67):

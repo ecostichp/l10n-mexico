@@ -303,7 +303,8 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
 msgid ""
 "An income CFDI of the surplus will be stamped as an advance and applied to "
-"this payment. Continue?"
+"this payment. If the payment complement is pending, it is stamped first. "
+"Continue?"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
@@ -704,7 +705,6 @@ msgid "Forma de pago"
 msgstr ""
 
 #. module: l10n_mx_cfdi_account
-#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
 msgid "Generar CFDI"
 msgstr ""
@@ -1200,4 +1200,37 @@ msgstr ""
 #. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_l10n_mx_cfdi_account_dl_cfdi_files_wizard__zip_file
 msgid "Zip File"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_missing_complement
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_search_inherit
+msgid "Payment complement pending"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid "Stamp payment complement"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The complement will have the invoices this payment already pays. If it has a "
+"balance left, it can no longer pay other PPD invoices: it is invoiced as an "
+"advance. Continue?"
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid ""
+"The payment complement is pending. It is stamped when the whole payment is "
+"applied to invoices. If there is really a surplus, stamp it with the button."
+msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_missing_complement
+msgid ""
+"The payment pays PPD invoices and has no stamped complement. Payments of a "
+"closed fiscal year are left out."
 msgstr ""

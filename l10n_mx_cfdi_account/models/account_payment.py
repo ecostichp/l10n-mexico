@@ -1,4 +1,5 @@
 import functools
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from satcfdi.create.cfd import pago20
@@ -6,6 +7,7 @@ from satcfdi.create.compute import make_impuestos_p, make_pago_totales
 
 from odoo import Command, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tools.float_utils import json_float_round
 
 from odoo.addons.l10n_mx_cfdi.services import cfdi_builder
@@ -60,6 +62,68 @@ class AccountPayment(models.Model):
         help="What the customer paid and no invoice took: an advance, to be "
         "invoiced with its own CFDI.",
     )
+    l10n_mx_cfdi_missing_complement = fields.Boolean(
+        string="Payment complement pending",
+        compute="_compute_l10n_mx_cfdi_missing_complement",
+        search="_search_l10n_mx_cfdi_missing_complement",
+        help="The payment pays PPD invoices and has no stamped complement. "
+        "Payments of a closed fiscal year are left out.",
+    )
+
+    @api.depends(
+        "payment_type",
+        "date",
+        "move_id.state",
+        "move_id.line_ids.amount_residual_currency",
+        "related_cert_ids.state",
+        "company_id.fiscalyear_lock_date",
+    )
+    def _compute_l10n_mx_cfdi_missing_complement(self):
+        for payment in self:
+            payment.l10n_mx_cfdi_missing_complement = (
+                payment.payment_type == "inbound"
+                and payment.move_id.state == "posted"
+                and payment.date > (payment.company_id.fiscalyear_lock_date or date.min)
+                and bool(payment._l10n_mx_cfdi_ppd_invoices())
+                and not payment._l10n_mx_cfdi_published_payment_cfdi()
+            )
+
+    def _search_l10n_mx_cfdi_missing_complement(self, operator, value):
+        if operator != "in":
+            return NotImplemented
+        closed = Domain.OR(
+            Domain("company_id", "=", company.id)
+            & Domain("date", "<=", company.fiscalyear_lock_date)
+            for company in self.env["res.company"].sudo().search([])
+            if company.fiscalyear_lock_date
+        )
+        # Stamped complements are excluded by their documents: a cancelled one
+        # leaves the payment without a complement.
+        stamped = self.env["l10n_mx_cfdi.document"]._search(
+            [("type", "=", "P"), ("state", "=", "published")]
+        )
+        payments = self.sudo().search(
+            ~closed
+            & Domain("payment_type", "=", "inbound")
+            & Domain("move_id.state", "=", "posted")
+            & Domain("related_cert_ids", "not any", [("id", "in", stamped)])
+        )
+        # In two steps: in one, the database goes through every PPD invoice.
+        invoice = "debit_move_id.move_id"
+        partials = (
+            self.env["account.partial.reconcile"]
+            .sudo()
+            .search(
+                [
+                    ("credit_move_id.move_id", "in", payments.move_id.ids),
+                    (f"{invoice}.move_type", "=", "out_invoice"),
+                    (f"{invoice}.cfdi_required", "=", True),
+                    (f"{invoice}.payment_method_id.code", "=", "PPD"),
+                ]
+            )
+        )
+        moves = partials.credit_move_id.move_id
+        return [("id", "in", payments.filtered(lambda p: p.move_id in moves).ids)]
 
     @api.depends(
         "move_id.state", "move_id.line_ids.amount_residual_currency", "payment_type"
@@ -93,6 +157,9 @@ class AccountPayment(models.Model):
         bien o servicio», unit ACT, its taxes included in the amount. The
         invoice is posted, so it is stamped when the company stamps
         automatically, and reconciled with the surplus of the payment.
+
+        A pending payment complement is stamped first. If the advance fails
+        afterwards, the next attempt reuses that stamp: it is of the payment.
         """
         self.ensure_one()
         amount = self.l10n_mx_cfdi_advance_amount
@@ -104,6 +171,8 @@ class AccountPayment(models.Model):
         product = company._l10n_mx_cfdi_advance_product()
         if not product:
             raise UserError(self.env._("Set the advance product in the CFDI settings."))
+        if company.l10n_mx_cfdi_auto and self.l10n_mx_cfdi_missing_complement:
+            self.create_payment_cfdi()
         invoice = (
             self.env["account.move"]
             .with_company(company)
@@ -196,7 +265,7 @@ class AccountPayment(models.Model):
     def action_generate_cfdi(self):
         self.ensure_one()
 
-        if self.cfdi_document_id:
+        if self._l10n_mx_cfdi_published_payment_cfdi():
             raise ValidationError(self.env._("The payment already has a related CFDI."))
 
         # A vendor payment has no complement: nothing to do, nor to check.
@@ -210,8 +279,16 @@ class AccountPayment(models.Model):
         its own income CFDI. The complement reports the whole amount received
         (Monto) and relates only what was applied to each invoice (ImpPagado).
         """
-        if not self.reconciled_invoice_ids:
+        if not self._l10n_mx_cfdi_complement_invoices():
             raise ValidationError(self.env._("The payment does not pay any invoice."))
+
+    def _l10n_mx_cfdi_complement_invoices(self):
+        """Invoices its payment complement relates: those the payment pays,
+        except the advance invoice of its own surplus."""
+        self.ensure_one()
+        return self.reconciled_invoice_ids.filtered(
+            lambda invoice: not invoice._l10n_mx_cfdi_is_advance()
+        )
 
     def _l10n_mx_cfdi_published_payment_cfdi(self):
         """Published payment complement of the payment.
@@ -234,12 +311,14 @@ class AccountPayment(models.Model):
         )
 
     def _l10n_mx_cfdi_stamp_on_reconcile(self):
-        """Stamp the complement once the payment pays a PPD invoice.
+        """Stamp the complement once the payment is fully applied.
 
-        An overpayment is stamped too, with its surplus left out: the surplus
-        is an advance with its own income CFDI, applied later with a credit
-        note. So a payment has a single complement, and its surplus cannot pay
-        another PPD invoice: that invoice would be left without a complement.
+        A payment has a single complement with all its invoices, which can be
+        added one by one, so nothing is stamped while it has a balance left.
+        When that balance is really a surplus, the user stamps the complement
+        without it (``action_generate_cfdi``): the surplus is an advance with
+        its own income CFDI, applied later with a credit note. From then on it
+        cannot pay another PPD invoice, which would have no complement.
         """
         self.ensure_one()
         ppd_invoices = self._l10n_mx_cfdi_ppd_invoices()
@@ -247,7 +326,8 @@ class AccountPayment(models.Model):
             return
         complement = self._l10n_mx_cfdi_published_payment_cfdi()
         if not complement:
-            self.create_payment_cfdi()
+            if not self._l10n_mx_cfdi_open_receivable_lines():
+                self.create_payment_cfdi()
             return
         unstamped = ppd_invoices.filtered(
             lambda invoice: not invoice.related_cert_ids & complement
@@ -275,12 +355,13 @@ class AccountPayment(models.Model):
 
         payment_complement = self.prepare_payment_cfdi()
 
-        issuer = self.reconciled_invoice_ids.issuer_id
+        invoices = self._l10n_mx_cfdi_complement_invoices()
+        issuer = invoices.issuer_id
         issuer.ensure_one()
 
-        receiver = self.reconciled_invoice_ids.receiver_id
+        receiver = invoices.receiver_id
         if not receiver:
-            receiver = self.reconciled_invoice_ids.related_cert_ids.filtered_domain(
+            receiver = invoices.related_cert_ids.filtered_domain(
                 [("type", "=", "I"), ("state", "=", "published")]
             ).mapped("receiver_id")[0]
 
@@ -329,7 +410,7 @@ class AccountPayment(models.Model):
         payment_cfdi._l10n_mx_cfdi_after_stamp(self, steps)
 
     def _l10n_mx_cfdi_link_to_invoices(self, payment_cfdi):
-        for invoice in self.reconciled_invoice_ids:
+        for invoice in self._l10n_mx_cfdi_complement_invoices():
             invoice.related_cert_ids |= payment_cfdi
 
     def prepare_payment_cfdi(self):
@@ -337,7 +418,7 @@ class AccountPayment(models.Model):
 
         related_documents = []
 
-        for invoice in self.reconciled_invoice_ids:
+        for invoice in self._l10n_mx_cfdi_complement_invoices():
             if not invoice.cfdi_document_id:
                 raise ValidationError(
                     self.env._(

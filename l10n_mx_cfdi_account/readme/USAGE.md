@@ -45,5 +45,16 @@ Use this module after the PAC connection, issuers, and series are configured in
 
 ## Payments
 
-If the invoice payment method is PPD, the payment is included in the CFDI lines
-when you register a payment.
+A payment of PPD invoices needs a payment complement. With automatic stamping,
+it is stamped when the whole payment is applied to invoices, in a single CFDI
+with all of them: they can be added to the payment one by one.
+
+While a payment has a balance left, its complement is not stamped and the
+payment shows a warning. To list these payments, use the **Payment complement
+pending** filter. Payments of a closed fiscal year are left out.
+
+If the balance is really a surplus:
+
+- Click **Stamp payment complement** to stamp it with the invoices already paid.
+- Or click **Invoice the advance**: the pending complement is stamped first, and
+  then the income CFDI of the surplus.

@@ -256,14 +256,92 @@ class TestOverpaymentCFDI(CFDIAccountTestCommon):
             )
         return payment, captured
 
+    def _stamp_with_surplus(self, payment):
+        """Stamp the complement of ``payment`` with the button, and return it."""
+        with self._mock_cfdi_publish() as create_cfdi:
+            payment.action_generate_cfdi()
+        create_cfdi.assert_called_once()
+        return create_cfdi.call_args.args[0]
+
+    def _pending(self, payment):
+        """Whether ``payment`` lacks its complement: the field and its filter."""
+        pending = payment.l10n_mx_cfdi_missing_complement
+        found = self.env["account.payment"].search(
+            [
+                ("l10n_mx_cfdi_missing_complement", "=", True),
+                ("id", "=", payment.id),
+            ]
+        )
+        self.assertEqual(bool(found), pending)
+        return pending
+
+    def test_complement_waits_for_the_whole_payment(self):
+        """Invoices added one by one to a payment go in a single complement."""
+        invoices = self.env["account.move"]
+        for uuid in (
+            "bbbbbbbb-0000-0000-0000-000000000011",
+            "bbbbbbbb-0000-0000-0000-000000000012",
+            "bbbbbbbb-0000-0000-0000-000000000013",
+        ):
+            invoices |= self._stamped(uuid, "PPD")
+        self.company.l10n_mx_cfdi_auto = True
+        payment, captured = self._overpay(
+            invoices[0], sum(invoices[1:].mapped("amount_residual"))
+        )
+        self.assertFalse(captured)
+        self.assertTrue(self._pending(payment))
+        with self._mock_cfdi_publish() as create_cfdi:
+            (
+                self._receivable(payment.move_id) + self._receivable(invoices[1])
+            ).reconcile()
+            create_cfdi.assert_not_called()
+            self.assertTrue(self._pending(payment))
+            (
+                self._receivable(payment.move_id) + self._receivable(invoices[2])
+            ).reconcile()
+        create_cfdi.assert_called_once()
+        pago = create_cfdi.call_args.args[0]["Complemento"]["Pago"][0]
+        self.assertEqual(len(pago["DoctoRelacionado"]), 3)
+        self.assertEqual(
+            sum(Decimal(str(d["ImpPagado"])) for d in pago["DoctoRelacionado"]),
+            Decimal(str(pago["Monto"])),
+        )
+        self.assertFalse(self._pending(payment))
+        complement = payment._l10n_mx_cfdi_published_payment_cfdi()
+        for invoice in invoices:
+            self.assertIn(complement, invoice.related_cert_ids)
+
+    def test_payment_of_a_pue_invoice_has_no_pending_complement(self):
+        invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000014", "PUE")
+        self.company.l10n_mx_cfdi_auto = True
+        payment, captured = self._overpay(invoice, 20.0)
+        self.assertFalse(captured)
+        self.assertFalse(self._pending(payment))
+
+    def test_closed_year_has_no_pending_complement(self):
+        invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000015", "PPD")
+        self.company.l10n_mx_cfdi_auto = True
+        payment, __ = self._overpay(invoice, 20.0)
+        self.assertTrue(self._pending(payment))
+        # Written in the database: closing needs every entry of the year posted.
+        self.env.cr.execute(
+            "UPDATE res_company SET fiscalyear_lock_date = %s WHERE id = %s",
+            (payment.date, payment.company_id.id),
+        )
+        self.env.invalidate_all()
+        self.assertFalse(self._pending(payment))
+
     def test_overpayment_complement_has_the_whole_amount(self):
         invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000001", "PPD")
         total = invoice.amount_residual
         self.company.l10n_mx_cfdi_auto = True
         payment, captured = self._overpay(invoice, 20.0)
         self.assertFalse(payment.is_reconciled)
-        self.assertEqual(len(captured), 1)
-        pago = captured[0]["Complemento"]["Pago"][0]
+        self.assertFalse(captured)
+        self.assertTrue(self._pending(payment))
+        cfdi = self._stamp_with_surplus(payment)
+        self.assertFalse(self._pending(payment))
+        pago = cfdi["Complemento"]["Pago"][0]
         docto = pago["DoctoRelacionado"][0]
         self.assertEqual(Decimal(str(pago["Monto"])), Decimal(str(total + 20.0)))
         self.assertEqual(Decimal(str(docto["ImpPagado"])), Decimal(str(total)))
@@ -275,6 +353,7 @@ class TestOverpaymentCFDI(CFDIAccountTestCommon):
         other = self._stamped("bbbbbbbb-0000-0000-0000-000000000003", "PPD")
         self.company.l10n_mx_cfdi_auto = True
         payment, __ = self._overpay(invoice, other.amount_residual)
+        self._stamp_with_surplus(payment)
         with self._mock_cfdi_publish(), self.assertRaises(UserError):
             (self._receivable(payment.move_id) + self._receivable(other)).reconcile()
 
@@ -283,6 +362,7 @@ class TestOverpaymentCFDI(CFDIAccountTestCommon):
         advance = self._stamped("bbbbbbbb-0000-0000-0000-000000000005", "PUE")
         self.company.l10n_mx_cfdi_auto = True
         payment, __ = self._overpay(invoice, advance.amount_residual)
+        self._stamp_with_surplus(payment)
         complement = payment._l10n_mx_cfdi_published_payment_cfdi()
         with patch.object(
             type(self.service), "create_cfdi", return_value=ACTIVE_CFDI_RESPONSE
@@ -299,6 +379,7 @@ class TestOverpaymentCFDI(CFDIAccountTestCommon):
         invoice = self._stamped("bbbbbbbb-0000-0000-0000-000000000006", "PPD")
         self.company.l10n_mx_cfdi_auto = True
         payment, __ = self._overpay(invoice, 20.0)
+        self._stamp_with_surplus(payment)
         complement = payment._l10n_mx_cfdi_published_payment_cfdi()
         with patch.object(type(complement), "cancel", return_value=None) as mocked:
             invoice.line_ids.remove_move_reconcile()
