@@ -131,6 +131,15 @@ class TestCFDIDocument(CFDITestMixin, TransactionCase):
         self.assertFalse(document.cert_data_json)
         self.assertEqual(document.original_string, TFD_ORIGINAL_STRING)
 
+    def test_place_of_issue_comes_from_the_stamp(self):
+        """The printed one is that of the branch, not the one of the issuer."""
+        document = self._create_document()
+        self.assertEqual(document._get_issue_zip(), self.issuer.zip)
+        document.xml_file = BinaryBytes(
+            STAMPED_XML.replace(b" Total=", b' LugarExpedicion="23400" Total=')
+        )
+        self.assertEqual(document._get_issue_zip(), "23400")
+
     def test_files_in_cache_without_tracking_id(self):
         document = self._create_document()
         self.assertFalse(document.files_in_cache)

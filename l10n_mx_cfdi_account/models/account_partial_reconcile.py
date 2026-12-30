@@ -345,7 +345,13 @@ class AccountPartialReconcile(models.Model):
         try:
             document.publish(
                 Payment._l10n_mx_cfdi_payment_comprobante(
-                    issuer, receiver, pagos, fecha, document.serie, document.folio
+                    issuer,
+                    receiver,
+                    pagos,
+                    fecha,
+                    document.serie,
+                    document.folio,
+                    invoice._l10n_mx_cfdi_issue_zip(),
                 )
             )
         except Exception:

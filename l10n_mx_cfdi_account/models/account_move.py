@@ -328,6 +328,19 @@ class AccountMove(models.Model):
                 move.issuer_id = self._l10n_mx_cfdi_company_issuer(move.company_id)
         return res
 
+    def _l10n_mx_cfdi_issue_zip(self):
+        """Postal code where the CFDI of these moves is issued (LugarExpedicion).
+
+        The SAT asks for the one of the branch that issues it, even when the
+        invoices are made at the head office: the one of the journal. Without
+        one, or with moves of several branches, it is the one of the issuer.
+        """
+        zips = {
+            move.journal_id.l10n_mx_cfdi_zip_id.code or move.issuer_id.zip
+            for move in self
+        }
+        return zips.pop() if len(zips) == 1 else self.issuer_id[:1].zip
+
     def _l10n_mx_cfdi_stamp_posted_refunds(self):
         """Stamp the credit notes in ``self`` that require a CFDI, with or
         without a balance left.
@@ -657,6 +670,19 @@ class AccountMove(models.Model):
         if not self.payment_form_id:
             err_msg += "- No se ha definido la forma de pago\n"
 
+        # Paid later is PPD with the form 99; paid now, PUE with its real form.
+        if (
+            self.payment_method_id
+            and self.payment_form_id
+            and (self.payment_method_id.code == "PPD")
+            != (self.payment_form_id.code == "99")
+        ):
+            err_msg += self.env._(
+                "- The payment method and the payment form do not match: PPD, to "
+                "be paid later, goes with the form 99; PUE, already paid, goes "
+                "with the form it was paid with\n"
+            )
+
         err_msg += self.validate_invoice_items_for_cfdi_generation()
 
         if err_msg:
@@ -721,7 +747,7 @@ class AccountMove(models.Model):
         global_information = None
         if self.receiver_id.vat == "XAXX010101000":
             global_information = self._l10n_mx_cfdi_global_information(fecha)
-            receiver["TaxZipCode"] = self.issuer_id.zip
+            receiver["TaxZipCode"] = self._l10n_mx_cfdi_issue_zip()
             receiver["FiscalRegime"] = "616"
 
         exportacion, complemento = self._l10n_mx_cfdi_invoice_exportacion_complemento()
@@ -731,7 +757,7 @@ class AccountMove(models.Model):
             receiver=receiver,
             conceptos=self.gather_invoice_cfdi_items_data(),
             tipo_de_comprobante="I",
-            lugar_expedicion=self.issuer_id.zip,
+            lugar_expedicion=self._l10n_mx_cfdi_issue_zip(),
             moneda=moneda,
             tipo_cambio=tipo_cambio,
             forma_pago=self.payment_form_id.code,
@@ -1264,7 +1290,7 @@ class AccountMove(models.Model):
                 # No InformacionGlobal: it belongs to the global Ingreso CFDI,
                 # and Finkok rejects a credit note that carries it (CFDI40130).
                 # The credit note is related to its invoice, which has it.
-                receiver["TaxZipCode"] = refund.issuer_id.zip
+                receiver["TaxZipCode"] = refund._l10n_mx_cfdi_issue_zip()
                 receiver["FiscalRegime"] = "616"
 
             moneda, tipo_cambio = refund._l10n_mx_cfdi_currency_data()
@@ -1273,7 +1299,7 @@ class AccountMove(models.Model):
                 receiver=receiver,
                 conceptos=items_data,
                 tipo_de_comprobante="E",
-                lugar_expedicion=refund.issuer_id.zip,
+                lugar_expedicion=refund._l10n_mx_cfdi_issue_zip(),
                 moneda=moneda,
                 tipo_cambio=tipo_cambio,
                 forma_pago=refund.payment_form_id.code,
@@ -1337,7 +1363,7 @@ class AccountMove(models.Model):
                 fecha
             )
 
-            cfdi_data["Receiver"]["TaxZipCode"] = self.issuer_id.zip
+            cfdi_data["Receiver"]["TaxZipCode"] = self._l10n_mx_cfdi_issue_zip()
             cfdi_data["Receiver"]["FiscalRegime"] = "616"
 
     def _get_name_invoice_report(self):

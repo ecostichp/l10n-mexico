@@ -393,6 +393,7 @@ class AccountPayment(models.Model):
                 fecha,
                 payment_cfdi.serie,
                 payment_cfdi.folio,
+                invoices._l10n_mx_cfdi_issue_zip(),
             )
 
             payment_cfdi.publish(cfdi)
@@ -543,15 +544,19 @@ class AccountPayment(models.Model):
 
     @api.model
     def _l10n_mx_cfdi_payment_comprobante(
-        self, issuer, receiver, pagos, fecha, serie, folio
+        self, issuer, receiver, pagos, fecha, serie, folio, zip_code=None
     ):
         """Comprobante of type P with the ``pagos`` complement.
+
+        ``zip_code`` is the place of issue (LugarExpedicion), the one of the
+        issuer by default.
 
         To the generic RFC (XAXX010101000) it has no InformacionGlobal, which
         belongs to the global Ingreso CFDI: Finkok rejects it elsewhere
         (CFDI40130), and the payment complements to the generic RFC it has
         stamped have none.
         """
+        zip_code = zip_code or issuer.zip
         receiver_data = {
             "Name": receiver.name,
             "Rfc": receiver.vat,
@@ -560,7 +565,7 @@ class AccountPayment(models.Model):
             "TaxZipCode": receiver.zip,
         }
         if receiver.vat == "XAXX010101000":
-            receiver_data["TaxZipCode"] = issuer.zip
+            receiver_data["TaxZipCode"] = zip_code
             receiver_data["FiscalRegime"] = "616"
         # Keep Exportacion=01 (CFDI 4.0 / Facturama Multiemisor). Stripping
         # it made Multiemisor return ASP.NET "La solicitud no es válida."
@@ -569,7 +574,7 @@ class AccountPayment(models.Model):
             receiver=receiver_data,
             conceptos=[dict(PAYMENT_CONCEPT)],
             tipo_de_comprobante="P",
-            lugar_expedicion=issuer.zip,
+            lugar_expedicion=zip_code,
             moneda="XXX",
             # Serie and Folio are optional; a document without them (e.g. a
             # compensation) must omit them: satcfdi cannot write False.
@@ -711,6 +716,7 @@ class AccountPayment(models.Model):
         ``account.payment.register`` stores ``payment_form_id`` on the payment.
         The related ``move_id`` often has no Forma de pago, which previously
         sent ``PaymentForm: "False"`` to Facturama ("Forma de pago inválida").
+        The SAT does not accept 99 (to be defined), the form of a PPD invoice.
         """
         self.ensure_one()
         form = self.payment_form_id or self.move_id.payment_form_id
@@ -718,7 +724,7 @@ class AccountPayment(models.Model):
             invoices = self.reconciled_invoice_ids
             form = invoices[:1].payment_form_id if invoices else form
         code = form.code if form else False
-        if not code:
+        if not code or code == "99":
             raise ValidationError(
                 self.env._(
                     "Payment form (Forma de pago) is required to generate a "
