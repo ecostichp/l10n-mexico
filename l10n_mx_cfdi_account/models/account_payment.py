@@ -211,6 +211,9 @@ class AccountPayment(models.Model):
             ._get_fiscal_position(partner)
         )
         taxes = fiscal_position.map_tax(taxes)
+        price_unit, tax_mode = company._l10n_mx_cfdi_advance_price(
+            taxes, amount, self.currency_id
+        )
         return {
             "move_type": "out_invoice",
             "cfdi_required": True,
@@ -219,7 +222,7 @@ class AccountPayment(models.Model):
             "currency_id": self.currency_id.id,
             "invoice_date": fields.Date.context_today(self),
             "fiscal_position_id": fiscal_position.id,
-            "document_tax_mode": "tax_excluded",
+            "document_tax_mode": tax_mode,
             "payment_method_id": self.env.ref("l10n_mx_catalogs.c_metodo_pago_PUE").id,
             "payment_form_id": self.payment_form_id.id,
             "invoice_line_ids": [
@@ -228,37 +231,12 @@ class AccountPayment(models.Model):
                         "product_id": product.id,
                         "name": "Anticipo del bien o servicio",
                         "quantity": 1,
-                        "price_unit": self._l10n_mx_cfdi_advance_price_unit(
-                            taxes, amount
-                        ),
+                        "price_unit": price_unit,
                         "tax_ids": [Command.set(taxes.ids)],
                     }
                 )
             ],
         }
-
-    def _l10n_mx_cfdi_advance_price_unit(self, taxes, amount):
-        """Price unit without taxes whose total with ``taxes`` is ``amount``."""
-        self.ensure_one()
-        currency = self.currency_id
-        rounding = self.company_id.tax_calculation_rounding_method
-
-        def total(price_unit, special_mode=False):
-            return taxes._get_tax_details(
-                price_unit,
-                1.0,
-                precision_rounding=currency.rounding,
-                rounding_method=rounding,
-                special_mode=special_mode,
-                document_tax_mode="tax_excluded",
-            )
-
-        base = currency.round(total(amount, "total_included")["total_excluded"])
-        # A rounded base can miss the amount by a cent: try its neighbours.
-        for candidate in (base, base - currency.rounding, base + currency.rounding):
-            if not currency.compare_amounts(total(candidate)["total_included"], amount):
-                return candidate
-        return base
 
     @api.depends("related_cert_ids")
     def _compute_cfdi_document_id(self):

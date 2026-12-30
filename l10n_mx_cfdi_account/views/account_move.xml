@@ -17,6 +17,44 @@
             >
                 <attribute name="string">Send</attribute>
             </xpath>
+            <xpath expr="//sheet" position="before">
+                <field name="l10n_mx_cfdi_advance_pending" invisible="1" />
+                <div
+                    class="alert alert-info mb-2"
+                    role="alert"
+                    invisible="l10n_mx_cfdi_advance_available == 0"
+                >
+                    The customer has
+                    <field name="l10n_mx_cfdi_advance_available" class="oe_inline" />
+                    in advances. To take them in this invoice, click "Apply advance" before stamping it.
+                </div>
+                <div
+                    class="alert alert-success mb-2"
+                    role="alert"
+                    invisible="not l10n_mx_cfdi_advance_ids or cfdi_document_id"
+                >
+                    When this invoice is stamped, these advances are applied to it:
+                    <field
+                    name="l10n_mx_cfdi_advance_ids"
+                    widget="many2many_tags"
+                    class="oe_inline"
+                />
+                    <button
+                    name="action_l10n_mx_cfdi_remove_advances"
+                    type="object"
+                    string="Remove advances"
+                    class="btn btn-link btn-sm p-0"
+                    groups="account.group_account_invoice"
+                />
+                </div>
+                <div
+                    class="alert alert-warning mb-2"
+                    role="alert"
+                    invisible="not l10n_mx_cfdi_advance_pending"
+                >
+                    The invoice is stamped, but its advance is not applied yet. Click "Apply advance".
+                </div>
+            </xpath>
             <field name="payment_reference" position="after">
                 <field name="l10n_mx_cfdi_enabled" invisible="1" />
                 <field name="l10n_mx_cfdi_auto" invisible="1" />
@@ -64,6 +102,14 @@
                         groups="account.group_account_invoice"
                         invisible="state != 'posted' or cfdi_document_id or (l10n_mx_cfdi_auto and not cfdi_required)"
                     />
+                    <button
+                        name="action_l10n_mx_cfdi_apply_advance"
+                        type="object"
+                        string="Apply advance"
+                        class="btn btn-info btn-sm"
+                        groups="account.group_account_invoice"
+                        invisible="l10n_mx_cfdi_advance_available == 0 and not l10n_mx_cfdi_advance_pending"
+                    />
                 </div>
             </field>
             <page id="invoice_tab" position="after">
@@ -89,6 +135,29 @@
                             widget="many2many_tags"
                             readonly="state != 'draft'"
                             domain="[('state', '=', 'published'), ('uuid', '!=', False)]"
+                        />
+                    </group>
+                    <group
+                        string="Advances"
+                        invisible="not l10n_mx_cfdi_advance_ids and not l10n_mx_cfdi_advance_id and not l10n_mx_cfdi_advance_refund_ids and l10n_mx_cfdi_advance_left == 0"
+                    >
+                        <field
+                            name="l10n_mx_cfdi_advance_ids"
+                            widget="many2many_tags"
+                            invisible="not l10n_mx_cfdi_advance_ids"
+                        />
+                        <field
+                            name="l10n_mx_cfdi_advance_id"
+                            invisible="not l10n_mx_cfdi_advance_id"
+                        />
+                        <field
+                            name="l10n_mx_cfdi_advance_left"
+                            invisible="not l10n_mx_cfdi_advance_refund_ids and l10n_mx_cfdi_advance_left == 0"
+                        />
+                        <field
+                            name="l10n_mx_cfdi_advance_refund_ids"
+                            widget="many2many_tags"
+                            invisible="not l10n_mx_cfdi_advance_refund_ids"
                         />
                     </group>
                     <group>

@@ -47,12 +47,18 @@ class AccountMoveLine(models.Model):
 
         The line label only holds the extra description, so the product name is
         added unless the label already starts with it (lines created in older
-        versions or typed by the user).
+        versions or typed by the user). The SAT sets the whole description of an
+        advance and of its application: they only have the label.
         """
         self.ensure_one()
         label = (self.name or "").strip()
         product_name = self.product_id.display_name or ""
-        if not label or label.startswith(product_name):
+        advance = self.move_id.company_id._l10n_mx_cfdi_advance_product()
+        if (
+            not label
+            or label.startswith(product_name)
+            or (advance and self.product_id == advance)
+        ):
             return label or product_name
         return f"{product_name}\n{label}"
 

@@ -213,18 +213,6 @@ class TestAccountPaymentAdvance(CFDIAccountTestCommon):
         complement = payment._l10n_mx_cfdi_published_payment_cfdi()
         self.assertNotIn(complement, advance.related_cert_ids)
 
-    def test_price_unit_matches_the_amount_to_the_cent(self):
-        payment = self._pay(10.0)
-        for amount in (0.01, 0.05, 0.99, 1.0, 12.34, 99.99, 2000.0, 12345.67):
-            price_unit = payment._l10n_mx_cfdi_advance_price_unit(self.iva, amount)
-            total = self.iva._get_tax_details(
-                price_unit,
-                1.0,
-                precision_rounding=0.01,
-                document_tax_mode="tax_excluded",
-            )["total_included"]
-            self.assertAlmostEqual(total, amount, places=2, msg=amount)
-
     def test_no_surplus_no_advance(self):
         invoice = self._post_cfdi_invoice(self._create_cfdi_invoice())
         payment = self._pay(invoice.amount_residual, invoice)

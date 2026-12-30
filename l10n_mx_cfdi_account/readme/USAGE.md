@@ -61,3 +61,29 @@ The payment shows one button at a time:
 - **Stamp payment complement**, when the complement is pending and there is no
   balance left.
 - **Invoice the advance**, when only the income CFDI of the surplus is pending.
+
+## Advances
+
+The SAT asks for three CFDIs to apply an advance: the one of the advance, the one
+of the invoice for its whole amount, related to the advance, and a credit note
+that applies it.
+
+1. In the draft invoice of a customer with advances, click **Apply advance**. The
+   oldest ones needed to pay the invoice are related to it. To undo it, click
+   **Remove advances**.
+2. Confirm the invoice. Once it is stamped, the credit note of each advance is
+   made, stamped and applied to it. What is left of an advance stays for the next
+   invoice.
+3. If a credit note fails, the invoice shows a warning: click **Apply advance**
+   again.
+
+An advance cannot be applied to an invoice that is already stamped, because its
+CFDI must be related to the advance. It is only an advance when the product or
+its price were not known when it was paid: otherwise the SAT asks for a PPD
+invoice of the whole sale, with a payment complement of each payment.
+
+## Place of issue
+
+The CFDI must have the postal code of the branch that issues it. If a branch has
+its own sales journal, set it in **CFDI place of issue** of the journal. Without
+it, the postal code of the issuer is used.

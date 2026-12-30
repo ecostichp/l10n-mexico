@@ -8,7 +8,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, ROUND_HALF_UP, 
 from lxml import etree
 from satcfdi.create.cfd import cfdi40
 
-from odoo import api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.binary import BinaryBytes
 from odoo.tools.float_utils import json_float_round
@@ -62,6 +62,48 @@ class AccountMove(models.Model):
 
     related_cert_ids = fields.Many2many(
         "l10n_mx_cfdi.document", string="Documentos", readonly=True, copy=False
+    )
+
+    # Advances: the invoice they are applied to, and the credit notes that apply them
+    l10n_mx_cfdi_advance_ids = fields.Many2many(
+        "account.move",
+        relation="account_move_l10n_mx_cfdi_advance_rel",
+        column1="move_id",
+        column2="advance_id",
+        string="Advances taken",
+        readonly=True,
+        copy=False,
+        help="Advance invoices this invoice takes. Its CFDI is related to them "
+        "and, once stamped, a credit note applies each one.",
+    )
+    l10n_mx_cfdi_advance_id = fields.Many2one(
+        "account.move",
+        string="Applied advance",
+        readonly=True,
+        copy=False,
+        index="btree_not_null",
+        help="Advance invoice this credit note applies.",
+    )
+    l10n_mx_cfdi_advance_refund_ids = fields.One2many(
+        "account.move",
+        "l10n_mx_cfdi_advance_id",
+        string="Applied with",
+        readonly=True,
+        help="Credit notes that apply this advance.",
+    )
+    l10n_mx_cfdi_advance_left = fields.Monetary(
+        string="Advance left",
+        compute="_compute_l10n_mx_cfdi_advance_left",
+        help="What is left to apply of this advance invoice.",
+    )
+    l10n_mx_cfdi_advance_available = fields.Monetary(
+        string="Customer advances",
+        compute="_compute_l10n_mx_cfdi_advance_available",
+        help="What the customer has in advances this invoice can still take.",
+    )
+    l10n_mx_cfdi_advance_pending = fields.Boolean(
+        compute="_compute_l10n_mx_cfdi_advance_pending",
+        help="The invoice is stamped, but a credit note of its advances is not.",
     )
 
     # Invoice CFDI required fields
@@ -348,7 +390,10 @@ class AccountMove(models.Model):
         The credit note is related to the CFDI of the invoice it reverses
         (``reversed_entry_id``) or to the relation set by hand. One without any
         of them, such as a discount, is stamped when it is fully reconciled.
+        The one of an advance is stamped once it is applied to the invoice.
         """
+        if self.env.context.get("l10n_mx_cfdi_applying_advance"):
+            return
         for refund in self.filtered(
             lambda m: (
                 m.move_type == "out_refund"
@@ -607,6 +652,7 @@ class AccountMove(models.Model):
         self.ensure_one()
 
         self._l10n_mx_cfdi_check_issuer_company(required_only=False)
+        self._l10n_mx_cfdi_check_advances()
         self._validate_invoice_cfdi_required_fields()
         self._validate_cfdi_relation_fields()
         self._l10n_mx_cfdi_check_receiver_not_on_sat_blacklist()
@@ -637,6 +683,10 @@ class AccountMove(models.Model):
                     self.cfdi_document_relation_type,
                 ),
                 lambda: self._l10n_mx_cfdi_post_document_attachments(cert),
+                *(
+                    functools.partial(self._l10n_mx_cfdi_apply_advance, advance)
+                    for advance in self._l10n_mx_cfdi_advances()
+                ),
             ],
         )
 
@@ -918,6 +968,344 @@ class AccountMove(models.Model):
             and self.payment_method_id.code == "PUE"
             and all(line.product_id == product for line in lines)
         )
+
+    def _l10n_mx_cfdi_advances(self):
+        """The advances this invoice takes, the oldest first."""
+        self.ensure_one()
+        return self.l10n_mx_cfdi_advance_ids.sorted(lambda m: (m.invoice_date, m.id))
+
+    def _l10n_mx_cfdi_income_cfdi(self):
+        """The published income CFDI of this invoice."""
+        self.ensure_one()
+        return self.related_cert_ids.filtered_domain(
+            self._l10n_mx_cfdi_income_cfdi_domain()
+        )[:1]
+
+    @api.depends(
+        "state",
+        "amount_total",
+        "l10n_mx_cfdi_advance_refund_ids.state",
+        "l10n_mx_cfdi_advance_refund_ids.amount_total",
+        "reversal_move_ids.state",
+        "reversal_move_ids.amount_total",
+    )
+    def _compute_l10n_mx_cfdi_advance_left(self):
+        for move in self:
+            left = 0.0
+            if (
+                move.move_type == "out_invoice"
+                and move.state == "posted"
+                and move._l10n_mx_cfdi_is_advance()
+            ):
+                # What was applied to an invoice or given back to the customer.
+                refunds = move.l10n_mx_cfdi_advance_refund_ids | move.reversal_move_ids
+                left = move.amount_total - sum(
+                    refunds.filtered(lambda m: m.state == "posted").mapped(
+                        "amount_total"
+                    )
+                )
+            move.l10n_mx_cfdi_advance_left = max(left, 0.0)
+
+    def _l10n_mx_cfdi_advance_fits(self, advance):
+        """Whether ``advance`` can be applied to this invoice: it is stamped,
+        paid, of the same customer, and has something left."""
+        self.ensure_one()
+        return bool(
+            advance._l10n_mx_cfdi_is_advance()
+            and advance.company_id == self.company_id
+            and advance.currency_id == self.currency_id
+            and advance.commercial_partner_id == self.commercial_partner_id
+            and advance._l10n_mx_cfdi_receiver_rfc()
+            == self._l10n_mx_cfdi_receiver_rfc()
+            and advance._l10n_mx_cfdi_income_cfdi()
+            and advance.currency_id.is_zero(advance.amount_residual)
+            and advance.currency_id.compare_amounts(
+                advance.l10n_mx_cfdi_advance_left, 0.0
+            )
+            > 0
+        )
+
+    def _l10n_mx_cfdi_available_advances(self):
+        """Advances of the customer this invoice does not take yet."""
+        self.ensure_one()
+        product = self.company_id._l10n_mx_cfdi_advance_product()
+        if (
+            not product
+            or not self.commercial_partner_id
+            or self.move_type != "out_invoice"
+            or self.state == "cancel"
+            or not self.l10n_mx_cfdi_enabled
+            or self._l10n_mx_cfdi_income_cfdi()
+            or self._l10n_mx_cfdi_is_advance()
+        ):
+            return self.browse()
+        return self.search(
+            [
+                ("move_type", "=", "out_invoice"),
+                ("state", "=", "posted"),
+                ("company_id", "=", self.company_id.id),
+                ("commercial_partner_id", "=", self.commercial_partner_id.id),
+                ("invoice_line_ids.product_id", "=", product.id),
+                ("id", "not in", (self | self._origin).ids),
+                ("id", "not in", self.l10n_mx_cfdi_advance_ids.ids),
+            ],
+            order="invoice_date, id",
+        ).filtered(self._l10n_mx_cfdi_advance_fits)
+
+    def _l10n_mx_cfdi_amount_for_advances(self):
+        """What the advances can pay of this invoice."""
+        self.ensure_one()
+        return self.amount_residual if self.state == "posted" else self.amount_total
+
+    @api.depends(
+        "state",
+        "partner_id",
+        "receiver_id",
+        "company_id",
+        "currency_id",
+        "amount_total",
+        "amount_residual",
+        "related_cert_ids",
+        "l10n_mx_cfdi_advance_ids",
+    )
+    def _compute_l10n_mx_cfdi_advance_available(self):
+        for move in self:
+            available = 0.0
+            taken = sum(
+                move.l10n_mx_cfdi_advance_ids.mapped("l10n_mx_cfdi_advance_left")
+            )
+            if move._l10n_mx_cfdi_amount_for_advances() > taken:
+                available = sum(
+                    move._l10n_mx_cfdi_available_advances().mapped(
+                        "l10n_mx_cfdi_advance_left"
+                    )
+                )
+            move.l10n_mx_cfdi_advance_available = available
+
+    @api.depends(
+        "state",
+        "amount_residual",
+        "related_cert_ids",
+        "l10n_mx_cfdi_advance_ids.l10n_mx_cfdi_advance_refund_ids.state",
+    )
+    def _compute_l10n_mx_cfdi_advance_pending(self):
+        for move in self:
+            move.l10n_mx_cfdi_advance_pending = bool(
+                move.state == "posted"
+                and move.l10n_mx_cfdi_advance_ids
+                and move._l10n_mx_cfdi_income_cfdi()
+                and not move.currency_id.is_zero(move.amount_residual)
+                and move.l10n_mx_cfdi_advance_ids.filtered(
+                    lambda advance, move=move: (
+                        not move._l10n_mx_cfdi_advance_refund(advance)
+                    )
+                )
+            )
+
+    def _l10n_mx_cfdi_advance_refund(self, advance):
+        """The credit note that applied ``advance`` to this invoice."""
+        self.ensure_one()
+        cfdi = self._l10n_mx_cfdi_income_cfdi()
+        return advance.l10n_mx_cfdi_advance_refund_ids.filtered(
+            lambda refund: (
+                refund.state == "posted" and cfdi in refund.cfdi_document_relations
+            )
+        )
+
+    def _l10n_mx_cfdi_set_advances(self, advances):
+        """Relate this invoice to the CFDIs of ``advances``, as the SAT asks:
+        TipoRelacion 07 (CFDI por aplicación de anticipo)."""
+        self.ensure_one()
+        cfdis = self.env["l10n_mx_cfdi.document"]
+        for advance in advances:
+            cfdis |= advance._l10n_mx_cfdi_income_cfdi()
+        relation_type = self.env.ref("l10n_mx_catalogs.c_tipo_relacion_7")
+        self.write(
+            {
+                "l10n_mx_cfdi_advance_ids": [Command.set(advances.ids)],
+                "cfdi_document_relation_type": relation_type.id if advances else False,
+                "cfdi_document_relations": [Command.set(cfdis.ids)],
+            }
+        )
+
+    def action_l10n_mx_cfdi_apply_advance(self):
+        """Take the advances of the customer in this invoice.
+
+        It follows the SAT procedure (Anexo 20, guía de llenado, apéndice 6,
+        "Facturación aplicando anticipo con CFDI de egreso"):
+
+        1. The invoice, for its whole amount, is related to the CFDI of each
+           advance (07). That is why it is done before stamping it.
+        2. Once the invoice is stamped, a credit note takes from it what was
+           received in advance (see ``_l10n_mx_cfdi_apply_advance``).
+
+        On a stamped invoice whose credit notes failed, it makes them.
+        """
+        self.ensure_one()
+        if self.l10n_mx_cfdi_advance_pending:
+            for advance in self._l10n_mx_cfdi_advances():
+                self._l10n_mx_cfdi_apply_advance(advance)
+            return
+        if self._l10n_mx_cfdi_income_cfdi():
+            raise UserError(
+                self.env._(
+                    "%s is already stamped. An advance is applied before stamping "
+                    "the invoice, because its CFDI must be related to the advance.",
+                    self.display_name,
+                )
+            )
+        if not self.l10n_mx_cfdi_advance_ids and (
+            self.cfdi_document_relation_type or self.cfdi_document_relations
+        ):
+            raise UserError(
+                self.env._(
+                    "The invoice already has a relation with other CFDIs. Remove "
+                    "it in the CFDI tab to apply an advance."
+                )
+            )
+        amount = self._l10n_mx_cfdi_amount_for_advances()
+        advances = self._l10n_mx_cfdi_advances_for(
+            self._l10n_mx_cfdi_advances() + self._l10n_mx_cfdi_available_advances(),
+            amount,
+        )
+        if not advances:
+            raise UserError(
+                self.env._(
+                    "There is no advance to apply: the customer has none left, or "
+                    "the invoice has nothing to be paid."
+                )
+            )
+        self._l10n_mx_cfdi_set_advances(advances)
+
+    def action_l10n_mx_cfdi_remove_advances(self):
+        """Do not take the advances in this invoice, not stamped yet."""
+        self.ensure_one()
+        if self._l10n_mx_cfdi_income_cfdi():
+            raise UserError(
+                self.env._(
+                    "%s is already stamped with its advances.", self.display_name
+                )
+            )
+        self._l10n_mx_cfdi_set_advances(self.browse())
+
+    def _l10n_mx_cfdi_advances_for(self, advances, amount):
+        """The first ``advances`` that are needed to pay ``amount``."""
+        self.ensure_one()
+        needed = self.browse()
+        for advance in advances:
+            if self.currency_id.compare_amounts(amount, 0.0) <= 0:
+                break
+            needed += advance
+            amount -= advance.l10n_mx_cfdi_advance_left
+        return needed
+
+    def _l10n_mx_cfdi_check_advances(self):
+        """Check the advances of the invoice right before stamping it.
+
+        Since they were chosen, another invoice may have taken them, and the
+        amount of this one may have changed: its CFDI must only be related to
+        those that are going to be applied.
+        """
+        self.ensure_one()
+        advances = self._l10n_mx_cfdi_advances()
+        if not advances:
+            return
+        # Two invoices of the customer stamped at once cannot take the same one.
+        advances.lock_for_update(allow_referencing=True)
+        gone = advances.filtered(lambda m: not self._l10n_mx_cfdi_advance_fits(m))
+        if gone:
+            raise UserError(
+                self.env._(
+                    "These advances can no longer be applied to the invoice: "
+                    "%(advances)s. Remove the advances and apply them again.",
+                    advances=", ".join(gone.mapped("name")),
+                )
+            )
+        needed = self._l10n_mx_cfdi_advances_for(
+            advances, self._l10n_mx_cfdi_amount_for_advances()
+        )
+        if needed != advances:
+            self._l10n_mx_cfdi_set_advances(needed)
+
+    def _l10n_mx_cfdi_apply_advance(self, advance):
+        """Apply ``advance`` to this stamped invoice with a credit note.
+
+        The SAT asks for an "Egreso" CFDI, stamped after the one of the invoice
+        and related to it (07), with the payment form 30 (Aplicación de
+        anticipo), PUE and a single concept. It lowers the invoice by itself: no
+        payment complement is stamped for it, and the ones of a PPD invoice
+        start from what is left to pay.
+
+        It is stamped at the end, when the credit note is already applied: if
+        anything fails before, no CFDI is left without its credit note.
+        """
+        self.ensure_one()
+        if self._l10n_mx_cfdi_advance_refund(advance):
+            return
+        amount = min(advance.l10n_mx_cfdi_advance_left, self.amount_residual)
+        if self.currency_id.compare_amounts(amount, 0.0) <= 0:
+            return
+        refund = (
+            self.with_company(self.company_id)
+            .with_context(l10n_mx_cfdi_applying_advance=True)
+            .create(self._l10n_mx_cfdi_advance_refund_vals(advance, amount))
+        )
+        refund.action_post()
+        (refund + self).line_ids.filtered(
+            lambda line: (
+                line.account_id.account_type == "asset_receivable"
+                and not line.reconciled
+            )
+        ).reconcile()
+        refund.create_refund_cfdi()
+
+    def _l10n_mx_cfdi_advance_refund_vals(self, advance, amount):
+        """Credit note that applies ``amount`` of ``advance`` to this invoice."""
+        self.ensure_one()
+        advance_line = advance.invoice_line_ids.filtered(
+            lambda line: line.display_type == "product"
+        )[:1]
+        taxes = advance_line.tax_ids
+        price_unit, tax_mode = self.company_id._l10n_mx_cfdi_advance_price(
+            taxes, amount, self.currency_id
+        )
+        return {
+            "move_type": "out_refund",
+            "cfdi_required": True,
+            "company_id": self.company_id.id,
+            "journal_id": self.journal_id.id,
+            "partner_id": self.partner_id.id,
+            "currency_id": self.currency_id.id,
+            "invoice_date": self.invoice_date,
+            "invoice_origin": self.name,
+            "ref": self.env._("Advance %s", advance.name),
+            "fiscal_position_id": self.fiscal_position_id.id,
+            "document_tax_mode": tax_mode,
+            "issuer_id": self.issuer_id.id,
+            "receiver_id": self.receiver_id.id,
+            "cfdi_use_id": self.cfdi_use_id.id,
+            "payment_method_id": self.env.ref("l10n_mx_catalogs.c_metodo_pago_PUE").id,
+            "payment_form_id": self.env.ref("l10n_mx_catalogs.c_forma_pago_30").id,
+            "cfdi_document_relation_type": self.env.ref(
+                "l10n_mx_catalogs.c_tipo_relacion_7"
+            ).id,
+            "cfdi_document_relations": [
+                Command.set(self._l10n_mx_cfdi_income_cfdi().ids)
+            ],
+            "l10n_mx_cfdi_advance_id": advance.id,
+            "invoice_line_ids": [
+                Command.create(
+                    {
+                        "product_id": advance_line.product_id.id,
+                        "name": "Aplicación de anticipo",
+                        "quantity": 1,
+                        "price_unit": price_unit,
+                        "account_id": advance_line.account_id.id,
+                        "tax_ids": [Command.set(taxes.ids)],
+                    }
+                )
+            ],
+        }
 
     def _l10n_mx_cfdi_payment_datetime(self, payment_date):
         """FechaPago of a payment complement: when the payment was received.

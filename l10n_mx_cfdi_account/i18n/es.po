@@ -15,6 +15,22 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
 #. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
+msgid "%s is already stamped with its advances."
+msgstr "%s ya está timbrada con sus anticipos."
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
+msgid ""
+"%s is already stamped. An advance is applied before stamping the invoice, "
+"because its CFDI must be related to the advance."
+msgstr ""
+"%s ya está timbrada. El anticipo se aplica antes de timbrar la factura, "
+"porque su CFDI debe ir relacionado con el del anticipo."
+
+#. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.report_payment_receipt_document_cfdi
 msgid "(ret.)"
 msgstr ""
@@ -28,6 +44,17 @@ msgid ""
 msgstr ""
 "- El renglón %s no tiene producto. Asígnele un producto con su clave de "
 "producto o servicio y su unidad de medida del SAT.\n"
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
+msgid ""
+"- The payment method and the payment form do not match: PPD, to be paid "
+"later, goes with the form 99; PUE, already paid, goes with the form it was "
+"paid with\n"
+msgstr ""
+"- El método y la forma de pago no coinciden: PPD, que se paga después, va "
+"con la forma 99; PUE, ya pagada, va con la forma en que se pagó\n"
 
 #. module: l10n_mx_cfdi_account
 #. odoo-python
@@ -296,11 +323,50 @@ msgid "Addenda Documentation"
 msgstr "Documentación de la addenda"
 
 #. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
+msgid "Advance %s"
+msgstr "Anticipo %s"
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_id
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_id
+msgid "Advance invoice this credit note applies."
+msgstr "Factura de anticipo que aplica esta nota de crédito."
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_ids
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_ids
+msgid ""
+"Advance invoices this invoice takes. Its CFDI is related to them and, once "
+"stamped, a credit note applies each one."
+msgstr ""
+"Facturas de anticipo que toma esta factura. Su CFDI se relaciona con ellas "
+"y, ya timbrada, una nota de crédito aplica cada una."
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_left
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_left
+msgid "Advance left"
+msgstr "Queda del anticipo"
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_company__l10n_mx_cfdi_advance_product_id
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_res_config_settings__l10n_mx_cfdi_advance_product_id
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.res_config_settings_view_form
 msgid "Advance product"
 msgstr "Producto de anticipo"
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
+msgid "Advances"
+msgstr "Anticipos"
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_ids
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_ids
+msgid "Advances taken"
+msgstr "Anticipos que toma"
 
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
@@ -315,6 +381,23 @@ msgstr ""
 #: model:product.template,name:l10n_mx_cfdi_account.product_advance_product_template
 msgid "Anticipo"
 msgstr ""
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_id
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_id
+msgid "Applied advance"
+msgstr "Anticipo aplicado"
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_refund_ids
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_refund_ids
+msgid "Applied with"
+msgstr "Se aplicó con"
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
+msgid "Apply advance"
+msgstr "Aplicar anticipo"
 
 #. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_l10n_mx_cfdi_account_generic_invoice_create__year
@@ -384,6 +467,11 @@ msgstr "Datos del CFDI en adjuntos"
 #: model:ir.model,name:l10n_mx_cfdi_account.model_l10n_mx_cfdi_document
 msgid "CFDI document"
 msgstr "Documento CFDI"
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_journal__l10n_mx_cfdi_zip_id
+msgid "CFDI place of issue"
+msgstr "Lugar de expedición del CFDI"
 
 #. module: l10n_mx_cfdi_account
 #. odoo-python
@@ -570,6 +658,18 @@ msgstr "Creado por"
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_l10n_mx_cfdi_account_generic_invoice_create__create_date
 msgid "Created on"
 msgstr "Creado el"
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_refund_ids
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_refund_ids
+msgid "Credit notes that apply this advance."
+msgstr "Notas de crédito que aplican este anticipo."
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_available
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_available
+msgid "Customer advances"
+msgstr "Anticipos del cliente"
 
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.download_cfdi_files_wizard_form
@@ -810,6 +910,11 @@ msgid "Is an addenda?"
 msgstr "¿Es una addenda?"
 
 #. module: l10n_mx_cfdi_account
+#: model:ir.model,name:l10n_mx_cfdi_account.model_account_journal
+msgid "Journal"
+msgstr "Diario"
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model,name:l10n_mx_cfdi_account.model_account_move
 msgid "Journal Entry"
 msgstr "Asiento contable"
@@ -823,6 +928,12 @@ msgstr "Reversión de asiento contable"
 #: model:ir.model,name:l10n_mx_cfdi_account.model_account_move_line
 msgid "Journal Item"
 msgstr "Apunte contable"
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_pending
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_pending
+msgid "L10N Mx Cfdi Advance Pending"
+msgstr "Anticipo pendiente de aplicar"
 
 #. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_l10n_mx_cfdi_issuer__l10n_mx_edi_addenda_is_readonly
@@ -925,6 +1036,12 @@ msgid "Payment"
 msgstr "Pago"
 
 #. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_missing_complement
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_search_inherit
+msgid "Payment complement pending"
+msgstr "Falta el complemento de pago"
+
+#. module: l10n_mx_cfdi_account
 #. odoo-python
 #: code:addons/l10n_mx_cfdi_account/models/account_payment.py:0
 msgid ""
@@ -938,6 +1055,15 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_l10n_mx_cfdi_account_generic_invoice_create__periodicity_id
 msgid "Periodicity"
 msgstr "Periodicidad"
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_journal__l10n_mx_cfdi_zip_id
+msgid ""
+"Postal code of the branch that issues the CFDIs of this journal "
+"(LugarExpedicion). Empty: the one of the issuer."
+msgstr ""
+"Código postal de la sucursal que expide los CFDI de este diario "
+"(LugarExpedicion). Vacío: el del emisor."
 
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.report_invoice_document
@@ -1018,6 +1144,11 @@ msgstr "Los CFDI relacionados deben estar publicados y tener un UUID: %s"
 #: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_move__cfdi_document_relation_type
 msgid "Relation Type"
 msgstr "Tipo de relación"
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
+msgid "Remove advances"
+msgstr "Quitar anticipos"
 
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
@@ -1103,6 +1234,11 @@ msgid "Stamp complement and advance"
 msgstr "Timbrar complemento y anticipo"
 
 #. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
+msgid "Stamp payment complement"
+msgstr "Timbrar complemento de pago"
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model,name:l10n_mx_cfdi_account.model_account_tax
 msgid "Tax"
 msgstr "Impuesto"
@@ -1120,6 +1256,19 @@ msgid "The CFDI has been published."
 msgstr "El CFDI se publicó."
 
 #. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_partial_reconcile.py:0
+msgid ""
+"The compensation of %(refund)s was not stamped: the credit note and the "
+"invoice are in different currencies and it was not applied with the "
+"exchange rate of today. Apply it from the outstanding credits of the "
+"invoice."
+msgstr ""
+"No se timbró la compensación de %(refund)s: la nota de crédito y la factura "
+"están en monedas distintas y no se aplicó con el tipo de cambio de hoy. "
+"Aplícala desde los créditos pendientes de la factura."
+
+#. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
 msgid ""
 "The complement will be stamped with the invoices this payment already "
@@ -1135,6 +1284,38 @@ msgid ""
 "Continue?"
 msgstr ""
 "Se timbrará el complemento con las facturas que cubre este pago. ¿Continuar?"
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
+msgid "The customer has"
+msgstr "El cliente tiene"
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
+msgid ""
+"The invoice already has a relation with other CFDIs. Remove it in the CFDI "
+"tab to apply an advance."
+msgstr ""
+"La factura ya tiene una relación con otros CFDI. Quítala en la pestaña CFDI "
+"para aplicar un anticipo."
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_pending
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_pending
+msgid "The invoice is stamped, but a credit note of its advances is not."
+msgstr ""
+"La factura está timbrada, pero falta la nota de crédito de alguno de sus "
+"anticipos."
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
+msgid ""
+"The invoice is stamped, but its advance is not applied yet. Click \"Apply "
+"advance\"."
+msgstr ""
+"La factura está timbrada, pero falta aplicar su anticipo. Presiona «Aplicar "
+"anticipo»."
 
 #. module: l10n_mx_cfdi_account
 #. odoo-python
@@ -1195,10 +1376,49 @@ msgid "The payment does not pay any invoice."
 msgstr "El pago no paga ninguna factura."
 
 #. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_missing_complement
+msgid ""
+"The payment pays PPD invoices and has no stamped complement. Payments of a "
+"closed fiscal year are left out."
+msgstr ""
+"El pago cubre facturas PPD y no tiene un complemento timbrado. No cuenta los"
+" pagos de un año cerrado."
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_partial_reconcile.py:0
+msgid ""
+"The payment was not applied with the exchange rate of %(date)s, so its "
+"complement would not match what was paid."
+msgstr ""
+"El pago no se aplicó con el tipo de cambio del %(date)s, así que su "
+"complemento no coincidiría con lo pagado."
+
+#. module: l10n_mx_cfdi_account
 #. odoo-python
 #: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
 msgid "The tax code for tax %s is not defined."
 msgstr "No se ha definido la clave de impuesto para el impuesto %s."
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
+msgid ""
+"There is no advance to apply: the customer has none left, or the invoice has"
+" nothing to be paid."
+msgstr ""
+"No hay ningún anticipo que aplicar: al cliente no le queda, o la factura no "
+"tiene saldo."
+
+#. module: l10n_mx_cfdi_account
+#. odoo-python
+#: code:addons/l10n_mx_cfdi_account/models/account_move.py:0
+msgid ""
+"These advances can no longer be applied to the invoice: %(advances)s. Remove"
+" the advances and apply them again."
+msgstr ""
+"Estos anticipos ya no se pueden aplicar a la factura: %(advances)s. Quita "
+"los anticipos y vuelve a aplicarlos."
 
 #. module: l10n_mx_cfdi_account
 #: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.cfdi_invoice_generic_create_form
@@ -1242,6 +1462,19 @@ msgid "View Name"
 msgstr "Nombre de la vista"
 
 #. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_left
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_left
+msgid "What is left to apply of this advance invoice."
+msgstr "Lo que falta por aplicar de esta factura de anticipo."
+
+#. module: l10n_mx_cfdi_account
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_bank_statement_line__l10n_mx_cfdi_advance_available
+#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_move__l10n_mx_cfdi_advance_available
+msgid "What the customer has in advances this invoice can still take."
+msgstr ""
+"Lo que el cliente tiene en anticipos y esta factura todavía puede tomar."
+
+#. module: l10n_mx_cfdi_account
 #: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_advance_amount
 msgid ""
 "What the customer paid and no invoice took: an advance, to be invoiced with "
@@ -1249,6 +1482,11 @@ msgid ""
 msgstr ""
 "Lo que el cliente pagó y ninguna factura tomó: un anticipo, que se factura "
 "con su propio CFDI."
+
+#. module: l10n_mx_cfdi_account
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
+msgid "When this invoice is stamped, these advances are applied to it:"
+msgstr "Al timbrar esta factura se le aplican estos anticipos:"
 
 #. module: l10n_mx_cfdi_account
 #. odoo-python
@@ -1285,44 +1523,10 @@ msgid "Zip File"
 msgstr "Archivo ZIP"
 
 #. module: l10n_mx_cfdi_account
-#. odoo-python
-#: code:addons/l10n_mx_cfdi_account/models/account_partial_reconcile.py:0
+#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_move_form
 msgid ""
-"The compensation of %(refund)s was not stamped: the credit note and the "
-"invoice are in different currencies and it was not applied with the "
-"exchange rate of today. Apply it from the outstanding credits of the "
-"invoice."
+"in advances. To take them in this invoice, click \"Apply advance\" before "
+"stamping it."
 msgstr ""
-"No se timbró la compensación de %(refund)s: la nota de crédito y la factura "
-"están en monedas distintas y no se aplicó con el tipo de cambio de hoy. "
-"Aplícala desde los créditos pendientes de la factura."
-
-#. module: l10n_mx_cfdi_account
-#. odoo-python
-#: code:addons/l10n_mx_cfdi_account/models/account_partial_reconcile.py:0
-msgid ""
-"The payment was not applied with the exchange rate of %(date)s, so its "
-"complement would not match what was paid."
-msgstr ""
-"El pago no se aplicó con el tipo de cambio del %(date)s, así que su "
-"complemento no coincidiría con lo pagado."
-
-#. module: l10n_mx_cfdi_account
-#: model:ir.model.fields,field_description:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_missing_complement
-#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_search_inherit
-msgid "Payment complement pending"
-msgstr "Falta el complemento de pago"
-
-#. module: l10n_mx_cfdi_account
-#: model_terms:ir.ui.view,arch_db:l10n_mx_cfdi_account.view_account_payment_form_inherit
-msgid "Stamp payment complement"
-msgstr "Timbrar complemento de pago"
-
-#. module: l10n_mx_cfdi_account
-#: model:ir.model.fields,help:l10n_mx_cfdi_account.field_account_payment__l10n_mx_cfdi_missing_complement
-msgid ""
-"The payment pays PPD invoices and has no stamped complement. Payments of a "
-"closed fiscal year are left out."
-msgstr ""
-"El pago cubre facturas PPD y no tiene un complemento timbrado. No cuenta los"
-" pagos de un año cerrado."
+"en anticipos. Para tomarlos en esta factura, presiona «Aplicar anticipo» "
+"antes de timbrarla."
